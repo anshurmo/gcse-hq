@@ -179,26 +179,56 @@ const ROTA=[ // index by getDay(): 0 Sun..6 Sat
  {blocks:[["topic","englang"],["mixed","maths"],["drill","science"]]},
  {blocks:[["fading",null]],paper:true,note:"Saturday: a full real paper under exam conditions, marked and logged, then rescue one fading topic."}
 ];
+/* ===== Rounds: paper by paper ===== */
+const ALLT=()=>true;
+const ROUNDS=[
+ {id:1,from:"2026-12-03",to:"2027-01-03",name:"Round 1: Paper 1s",short:"Paper 1",
+  d:"Every subject's Paper 1 content to Secure: Maths number and ratio, Biology, Chemistry and Physics Paper 1, Lit Paper 1 (Macbeth, A Christmas Carol), Lang Paper 1, Geography Paper 1 (physical).",
+  pick:{maths:t=>/Number|Ratio/.test(t.area),science:t=>/Paper 1/.test(t.paper),englit:t=>/Paper 1|All/.test(t.paper),englang:t=>/Paper 1/.test(t.paper),geography:t=>/Paper 1|All/.test(t.paper)},
+  paper:{maths:/Paper 1H/,science:/Paper 1H/,englit:/Paper 1:/,englang:/Paper 1:/,geography:/Paper 1:/}},
+ {id:2,from:"2027-01-04",to:"2027-02-07",name:"Round 2: Paper 2s",short:"Paper 2",
+  d:"Every subject's Paper 2 content to Secure: Maths algebra, Biology, Chemistry and Physics Paper 2, Lit Paper 2 (An Inspector Calls, Power and Conflict, Unseen), Lang Paper 2, Geography Paper 2 (human). Paper 1 topics get kept fresh.",
+  pick:{maths:t=>/Algebra/.test(t.area),science:t=>/Paper 2/.test(t.paper),englit:t=>/Paper 2|All/.test(t.paper),englang:t=>/Paper 2/.test(t.paper),geography:t=>/Paper 2|All/.test(t.paper)},
+  paper:{maths:/Paper 2H/,science:/Paper 2H/,englit:/Paper 2:/,englang:/Paper 2:/,geography:/Paper 2:/}},
+ {id:3,from:"2027-02-08",to:"2027-02-28",name:"Round 3: Paper 3s and every gap",short:"Paper 3 + gaps",
+  d:"Maths geometry, probability and statistics, Geography Paper 3 (fieldwork and the issue). Every other topic in every subject that still isn't Secure. By the end, the whole course is Secure.",
+  pick:{maths:t=>/Geometry|Probability|Statistics/.test(t.area),science:ALLT,englit:ALLT,englang:ALLT,geography:t=>/Paper 3|All/.test(t.paper)},
+  paper:{maths:/Paper 3H/,science:null,englit:null,englang:null,geography:/Paper 3:/}},
+ {id:4,from:"2027-03-01",to:"2027-04-04",name:"Round 4: Grade 8-9 on real papers",short:"Grade 8-9",
+  d:"Harder questions only, long answers drilled, two real papers a week, Paper 1s then Paper 2s. Every topic pushed from Secure to Mastered.",
+  pick:{maths:ALLT,science:ALLT,englit:ALLT,englang:ALLT,geography:ALLT},paper:{}},
+ {id:5,from:"2027-04-05",to:"2027-05-09",name:"Round 5: Full mocks and fix-up",short:"Mocks",
+  d:"A real paper most days in exam conditions, corrections the same day, fading topics rescued. Goal: 90% on every paper.",
+  pick:{maths:ALLT,science:ALLT,englit:ALLT,englang:ALLT,geography:ALLT},paper:{}},
+ {id:6,from:"2027-05-10",to:"2027-06-30",name:"Exam season",short:"Exams",
+  d:"Keep everything fresh. Before each exam: that paper's topics and one more real paper.",
+  pick:{maths:ALLT,science:ALLT,englit:ALLT,englang:ALLT,geography:ALLT},paper:{}}];
+function curRound(){const k=dkey();return ROUNDS.find(r=>k>=r.from&&k<=r.to)||(k<ROUNDS[0].from?ROUNDS[0]:ROUNDS[ROUNDS.length-1])}
+function roundTopics(sid,R){R=R||curRound();const f=R.pick[sid]||ALLT;return DATA[sid].topics.filter(f)}
+function roundProg(sid,R,k){R=R||curRound();k=k||3;const ts=topicStats(sid);const L=roundTopics(sid,R);let a=0;L.forEach(t=>{if(mastery(sid,t.id,ts[t.id]||{}).k>=k)a++});return [a,L.length]}
+function daysLeft(R){return Math.max(0,Math.round((pkey(R.to)-pkey(dkey()))/864e5)+1)}
+function paperHit(sid,re,min){return (D("papers").list||[]).some(p=>p.subject===sid&&(!re||re.test(p.name||""))&&100*p.score/p.max>=min)}
 const NOBLURT=["maths","englang"];
 const TARGET={topic:80,mixed:80,drill:75,blurt:80};
 function subCount(sid,k){const ts=Object.values(topicStats(sid));let a=0;ts.forEach(t=>{if(mastery(sid,t.id,t).k>=k)a++});return [a,ts.length]}
 function cardsSeen(n){let a=0;SUBJ.forEach(s=>{if(dueCards(s.id).seen>=n)a++});return [a,SUBJ.length]}
-const CP_STAGES=[["Foundation","Find where you start"],["Cover everything","Touch every topic once"],["Make it solid","Every topic Secure (75%+)"],["Prove it on real papers","Real papers, in order of difficulty"],["Master it","Every topic Mastered (grade 9 level)"],["Exam ready","90%+ on real papers"]];
-const CHECKPOINTS=(()=>{const L=[];let id=0;const add=(stage,name,goal,test)=>L.push({id:++id,stage,name,goal,test,by:"2099-01-01"});
- add(0,"All 5 baselines","Finish the baseline test in every subject",()=>{const b=D("baseline");return [SUBJ.filter(s=>b[s.id]).length,SUBJ.length]});
- add(0,"Card starter","See at least 50 flashcards in every subject",()=>cardsSeen(50));
- SUBJ.forEach(s=>add(1,s.short+": all started","Every "+s.short+" topic attempted at least once",()=>subCount(s.id,2)));
- SUBJ.forEach(s=>add(2,s.short+": all Secure","Every "+s.short+" topic at Secure (75%+ on half its questions)",()=>subCount(s.id,3)));
- add(3,"First real papers","A real paper logged in every subject",()=>paperCount(0));
- add(3,"Papers at 70%+","Latest real paper in every subject at 70%+",()=>paperCount(70));
- add(3,"Papers at 80%+","Latest real paper in every subject at 80%+",()=>paperCount(80));
- SUBJ.forEach(s=>add(4,s.short+": all Mastered","Every "+s.short+" topic Mastered and healthy",()=>subCount(s.id,4)));
- add(5,"Papers at 85%+","Latest real paper in every subject at 85%+",()=>paperCount(85));
- add(5,"Papers at 90%+","Latest real paper in every subject at 90%+. This is the grade 9 line.",()=>paperCount(90));
+const CP_STAGES=[["Start","Baselines and flashcards"],["Round 1","Paper 1s Secure"],["Round 2","Paper 2s Secure"],["Round 3","Paper 3s and every gap"],["Round 4","Grade 8-9, Mastered"],["Round 5","90% on real papers"]];
+const CHECKPOINTS=(()=>{const L=[];let id=0;const add=(stage,name,goal,by,test)=>L.push({id:++id,stage,name,goal,by,test});
+ add(0,"All 5 baselines","Finish the baseline test in every subject","2026-12-06",()=>{const b=D("baseline");return [SUBJ.filter(s=>b[s.id]).length,SUBJ.length]});
+ add(0,"Card starter","See at least 50 flashcards in every subject","2026-12-10",()=>cardsSeen(50));
+ ROUNDS.slice(0,3).forEach((R,ri)=>{const mid=new Date(pkey(R.from).getTime()+(pkey(R.to)-pkey(R.from))*0.45);const midk=`${mid.getFullYear()}-${String(mid.getMonth()+1).padStart(2,"0")}-${String(mid.getDate()).padStart(2,"0")}`;
+  add(ri+1,`${R.short}: every topic started`,`Every ${R.short} topic in every subject attempted`,midk,()=>{let a=0,n=0;SUBJ.forEach(s=>{const [x,y]=roundProg(s.id,R,2);a+=x;n+=y});return [a,n]});
+  SUBJ.forEach(s=>add(ri+1,`${s.short} ${R.short}: all Secure`,`Every ${s.short} topic in ${R.name.split(": ")[1]} at Secure (75%+)`,R.to,()=>roundProg(s.id,R,3)));
+  add(ri+1,`${R.short}: real paper at 70%+`,`A real ${R.short} paper in each subject scored 70%+`,R.to,()=>{const ok=SUBJ.filter(s=>{const re=R.paper[s.id];return re===undefined||re===null?paperHit(s.id,null,70):paperHit(s.id,re,70)});return [ok.length,SUBJ.length]})});
+ add(4,"Whole course Secure","Every topic in every subject at Secure","2027-03-14",()=>topicCount(k=>k>=3));
+ add(4,"Papers at 80%+","Latest real paper in every subject at 80%+","2027-04-04",()=>paperCount(80));
+ add(4,"Half Mastered","Half of all topics Mastered (grade 9 level)","2027-04-04",()=>{const [a,n]=topicCount(k=>k>=4);return [Math.min(a,Math.ceil(n/2)),Math.ceil(n/2)]});
+ add(5,"Everything Mastered","Every topic Mastered and healthy","2027-05-02",()=>topicCount(k=>k>=4));
+ add(5,"Papers at 90%+","Latest real paper in every subject at 90%+. The grade 9 line with margin.","2027-05-09",()=>paperCount(90));
  return L})();
 function topicCount(f){let a=0,n=0;SUBJ.forEach(s=>Object.values(topicStats(s.id)).forEach(t=>{n++;if(f(mastery(s.id,t.id,t).k))a++}));return [a,n]}
 function paperCount(min){const L=D("papers").list||[];let a=0;SUBJ.forEach(s=>{const ps=L.filter(p=>p.subject===s.id).sort((x,y)=>x.date<y.date?1:-1);if(ps[0]&&100*ps[0].score/ps[0].max>=min)a++});return [a,SUBJ.length]}
-function cpStatus(cp){const [a,n]=cp.test();const done=n>0&&a>=n;const late=false;return {a,n,done,late}}
+function cpStatus(cp){const [a,n]=cp.test();const done=n>0&&a>=n;const late=!done&&dkey()>cp.by;return {a,n,done,late}}
 function nextCheckpoint(){return CHECKPOINTS.find(c=>!cpStatus(c).done)||null}
 const LVL={1:"G4-5",2:"G6-7",3:"G8-9"}; const LW={1:0.7,2:1,3:1.3};
 const BOX=[0,1,3,7,14,30];
@@ -353,9 +383,9 @@ function topicHealth(sid){const ts=topicStats(sid);const lt=lastTouch(sid);const
     if(t.pct==null||!last||t.few)return {...t,sid,m,health:null,days:null,fading:false};
     const days=(now-last)/864e5;const h=Math.round(t.pct*Math.exp(-0.357*days/TAU[m.k]));
     return {...t,sid,m,health:h,days:Math.floor(days),fading:days>TAU[m.k]&&h<t.pct-8}})}
-function weakTopics(sid,n){
+function weakTopics(sid,n,only){
   // priority = marks still to win (using faded health) x how many exam marks the topic carries
-  return topicHealth(sid).filter(t=>!(t.m.k===4&&!t.fading)).map(t=>({...t,prio:(t.health==null?110:100-t.health)*topicWeight(sid,t.id)}))
+  return topicHealth(sid).filter(t=>!(t.m.k===4&&!t.fading)&&(!only||only.has(t.id))).map(t=>({...t,prio:(t.health==null?110:100-t.health)*topicWeight(sid,t.id)}))
     .sort((a,b)=>b.prio-a.prio||a.cov-b.cov).slice(0,n);
 }
 function fadingTopics(n){const all=[];SUBJ.forEach(s=>topicHealth(s.id).forEach(t=>{if(t.fading)all.push(t)}));return all.sort((a,b)=>(a.health-a.pct)-(b.health-b.pct)).slice(0,n)}
@@ -437,30 +467,35 @@ function sprintTasks(day){const out=[];day.forEach(it=>{
 function todayTasks(){
   if(TODAY_CACHE&&TODAY_CACHE.k===dkey())return TODAY_CACHE.list.map(t=>({...t,done:t.doneFn()}));
   if(SPRINT[dkey()]){const tl=sprintTasks(SPRINT[dkey()]);TODAY_CACHE={k:dkey(),list:tl};return tl.map(t=>({...t,done:t.doneFn()}))}
-  const tasks=[]; const wk=weekNo(); const day=new Date().getDay(); const late=wk>=9;
+  const tasks=[]; const wk=weekNo(); const day=new Date().getDay(); const late=curRound().id>=4;
   const base=D("baseline"); const missing=SUBJ.filter(s=>!base[s.id]);
   missing.slice(0,2).forEach(s=>tasks.push({kind:"baseline",sid:s.id,title:`Baseline test: ${s.name}`,target:"Finish it. No target score, it's the starting point.",doneFn:()=>!!D("baseline")[s.id]}));
   tasks.push({kind:"cards",title:"Flashcards",target:"Clear every due card. Missed ones come back at the end until you get them.",doneFn:()=>SUBJ.every(s=>{const c=dueCards(s.id,12);return c.due.length+c.fresh.length===0})});
   if(missing.length<=3){
-    const r=ROTA[day];
-    r.blocks.forEach(([kind,sid],bi)=>{
-      if(kind==="topic"){const w=weakTopics(sid,1)[0];if(!w)return;const key=`topic:${sid}:${w.id}`;
-        tasks.push({kind,sid,topic:w.id,key,real:true,title:`${SMAP[sid].name}: ${w.name}`,target:`Real exam questions first: at least 20 marks' worth, marked with the real mark scheme. ${TARGET.topic}%+ ticks it off. Under that, the app gives fresh questions on the gaps until you're there.`,doneFn:()=>taskDone(key)})}
-      else if(kind==="mixed"){const key=`mixed:${sid}`;tasks.push({kind,sid,key,title:`${SMAP[sid].name}: mixed set`,target:`${TARGET.mixed}%+ on 30 marks of mixed topics, like a real paper.`,doneFn:()=>taskDone(key)})}
-      else if(kind==="drill"){const key=`drill:${sid}`;tasks.push({kind,sid,key,title:`${SMAP[sid].name}: exam-style drill`,target:`${TARGET.drill}%+ on ${DRILLDESC[sid]}, at exam pace.`,doneFn:()=>taskDone(key)})}
+    const r=ROTA[day];const R=curRound();const early=R.id<=3;
+    // 1) topic quests: the subjects furthest behind on this round's topics
+    const rank=SUBJ.map(s2=>{const [a2,n2]=roundProg(s2.id,R,3);return {sid:s2.id,left:n2-a2,frac:n2?(n2-a2)/n2:0}}).filter(x=>x.left>0).map((x,i)=>({...x,rot:(i+dnum())%SUBJ.length})).sort((x,y)=>(Math.round(y.frac*20)-Math.round(x.frac*20))||x.rot-y.rot);
+    const nTopic=early?(day===0||day===6?3:2):1;
+    rank.slice(0,nTopic).forEach(x=>{const only=new Set(roundTopics(x.sid,R).filter(t=>mastery(x.sid,t.id,topicStats(x.sid)[t.id]||{}).k<3).map(t=>t.id));const w=weakTopics(x.sid,1,only)[0];if(!w)return;const key=`topic:${x.sid}:${w.id}`;
+      tasks.push({kind:"topic",sid:x.sid,topic:w.id,key,real:true,title:`${R.id===3?(R.paper[x.sid]?"Paper 3":"Gap"):R.short}: ${w.name}`,target:`Real exam questions first (about 20 marks' worth), marked with the real mark scheme. ${TARGET.topic}%+ ticks it off. Under that, the app gives fresh questions on the gaps.`,doneFn:()=>taskDone(key)})});
+    if(!early||rank.length<nTopic){SUBJ.map(s2=>({s2,w:weakTopics(s2.id,1)[0]})).filter(x=>x.w&&!tasks.some(t=>t.key===`topic:${x.s2.id}:${x.w.id}`)).sort((x,y)=>y.w.prio-x.w.prio).slice(0,Math.max(1,nTopic-rank.length)).forEach(({s2,w})=>{const key=`topic:${s2.id}:${w.id}`;tasks.push({kind:"topic",sid:s2.id,topic:w.id,key,real:true,title:`${w.name}`,target:`${TARGET.topic}%+ on real questions or the app set. ${R.id>=4?"Grade 6-9 questions only now.":""}`,doneFn:()=>taskDone(key)})})}
+    // 2) one exam-style block from the weekly rota, kept to this round's papers
+    r.blocks.filter(([k])=>k!=="topic").forEach(([kind,sid])=>{
+      if(kind==="mixed"||kind==="drill"){if(tasks.some(t=>t.kind==="mixed"||t.kind==="drill"))return;const key=`${kind}:${sid}`;const tids=early?roundTopics(sid,R).map(t=>t.id):null;
+        tasks.push({kind,sid,key,tids,title:kind==="mixed"?`${SMAP[sid].name}: mixed set${early?` (${R.short})`:""}`:`${SMAP[sid].name}: exam-style drill${early?` (${R.short})`:""}`,target:kind==="mixed"?`${TARGET.mixed}%+ on 30 marks of mixed topics, like a real paper.`:`${TARGET.drill}%+ on ${DRILLDESC[sid]}, at exam pace.`,doneFn:()=>taskDone(key)})}
       else if(kind==="mistakes"){const n=mistakePool(null,5).length;if(!n)return;const key="mistakes";tasks.push({kind,key,title:"Mistakes from last week, from memory",target:`Redo up to 12 questions you got wrong 5+ days ago. ${TARGET.topic}%+ this time.`,doneFn:()=>taskDone(key)})}
-      else if(kind==="fading"){const f=fadingTopics(1)[0];if(!f)return;const key=`topic:${f.sid}:${f.id}`;
+      else if(kind==="fading"){const f=fadingTopics(1)[0];if(!f)return;const key=`topic:${f.sid}:${f.id}`;if(tasks.some(t=>t.key===key))return;
         tasks.push({kind:"topic",sid:f.sid,topic:f.id,key,title:`Rescue: ${f.name}`,target:`Health is down to ${f.health}%. ${TARGET.topic}%+ on a set brings it back.`,doneFn:()=>taskDone(key)})}
     });
     // catch-up: behind on a checkpoint whose deadline has passed
-    const cp=nextCheckpoint();if(cp&&cpStatus(cp).late){const w=SUBJ.map(s=>({s,t:weakTopics(s.id,1)[0]})).filter(x=>x.t).sort((a,b)=>b.t.prio-a.t.prio)[0];
+    const cp=nextCheckpoint();if(cp&&cpStatus(cp).late&&cp.stage>0){const w=SUBJ.map(s=>({s,t:weakTopics(s.id,1,cp.stage<=3?new Set(roundTopics(s.id,ROUNDS[cp.stage-1]).map(t=>t.id)):null)[0]})).filter(x=>x.t).sort((a,b)=>b.t.prio-a.t.prio)[0];
       if(w){const key=`topic:${w.s.id}:${w.t.id}`;if(!tasks.some(t=>t.key===key))tasks.push({kind:"topic",sid:w.s.id,topic:w.t.id,key,title:`Catch-up: ${w.t.name}`,target:`Checkpoint "${cp.name}" is overdue. ${TARGET.topic}%+ on this one.`,doneFn:()=>taskDone(key)})}}
     const recent=lastPractised();
     if(recent&&recent.tid&&!NOBLURT.includes(recent.sid)){const key=`blurt:${recent.sid}:${recent.tid}`;tasks.push({kind:"blurt",sid:recent.sid,topic:recent.tid,key,title:`Blurt: ${(DATA[recent.sid].topicMap[recent.tid]||{}).name||""}`,target:`${TARGET.blurt}%+ of the key points from memory, notes closed.`,doneFn:()=>taskDone(key)})}
     (D("papers").list||[]).filter(p=>p.redo&&!p.corr).slice(0,1).forEach(p=>tasks.push({kind:"corr",pid:p.id,title:`Corrections: ${p.name}`,target:`Redo ${p.redo} with the mark scheme until each one would get full marks.`,doneFn:()=>{const x=(D("papers").list||[]).find(y=>y.id===p.id);return !!(x&&x.corr)}}));
-    const mockWeek=[7,8,12].includes(wk);
-    const paperDay=r.paper===true||(r.paper==="wk5"&&wk>=5)||mockWeek||(late&&day===3);
-    if(paperDay){const sid=paperSubjectToday();const np=nextPaper(sid,mockWeek);
+    const mockWeek=R.id===5;
+    const paperDay=r.paper===true||(r.paper==="wk5"&&R.id>=2)||mockWeek||(R.id===4&&day===3);
+    if(paperDay){const sid=paperSubjectToday();const np=nextPaper(sid,mockWeek,R.paper[sid]);
       tasks.push({kind:"paper",sid,paper:np,title:np?`Real paper: ${SMAP[sid].short} ${np.name}`:`Real paper: ${SMAP[sid].name}`,
         target:np?`${np.marks} marks, ${np.mins} min, exam conditions. Target ${Math.ceil(np.marks*(late?.85:.75))}+ (${late?85:75}%). Mark it, log it.`:"Pick one from Papers, do it timed, mark it, log the score.",doneFn:()=>(D("papers").list||[]).some(p=>p.date===dkey()&&p.subject===sid)})}
   }
@@ -473,11 +508,11 @@ function renderToday(){
   const wk=weekNo(); const plan=PLAN[Math.max(0,wk-1)]; const tasks=todayTasks();
   const d=new Date(); const ds=d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
   const done=tasks.filter(t=>t.done).length;let ci=tasks.findIndex(x=>!x.done);if(View.pick!=null&&tasks[View.pick]&&!tasks[View.pick].done)ci=View.pick;const minN=Math.min(2,tasks.length);const minDone=tasks.slice(0,minN).filter(t=>t.done).length;const rd=Math.round(SUBJ.reduce((a,s2)=>{const th=topicHealth(s2.id),c=[0,0,0,0,0];th.forEach(t=>c[t.m.k]++);return a+(c[4]+c[3]*.7+c[2]*.35)/Math.max(1,th.length)},0)*100/SUBJ.length);const cp=nextCheckpoint();const cs=cp?cpStatus(cp):null;const X=lvlFor(xpTotal());if(minDone>=minN){const dd=D("daily");const k=dkey();dd[k]=dd[k]||{};if(!dd[k]._min){dd[k]._min=1;save("daily")}}
-  return `<div class="stack"><header class="top"><div><div class="eyebrow">${esc(ds)}</div><h1>${done===tasks.length?"Day cleared":minDone>=minN?"Minimum cleared. Bonus open":`${minDone} of ${minN} daily minimum`}</h1><p class="muted">${SPRINT[dkey()]?"Mock week":wk?esc(plan.t):"Baseline"} · goal: <span class="hl">9s, 90% on every paper</span></p></div>
+  return `<div class="stack"><header class="top"><div><div class="eyebrow">${esc(ds)}</div><h1>${done===tasks.length?"Day cleared":minDone>=minN?"Minimum cleared. Bonus open":`${minDone} of ${minN} daily minimum`}</h1><p class="muted">${esc(curRound().name)} · goal: <span class="hl">9s, 90% on every paper</span></p></div>
   <div class="stack" style="gap:4px;min-width:140px"><div class="row" style="justify-content:space-between"><b class="mono"><span style="display:inline-block;vertical-align:middle;margin-right:6px">${avatar(X.L,34)}</span>Lv ${X.L} · ${lname(X.L)}</b><span class="small muted mono">🔥 ${streak()}-day streak</span></div><div class="progress"><i style="width:${X.p}%;background:var(--hl)"></i></div></div></header>${noteHtml()}
   ${View.ptimer?`<section class="sheet row" style="justify-content:space-between;border:2px solid var(--accent)"><b>Exam timer</b><span class="mono" id="ptimer" style="font-size:1.4rem;font-weight:800"></span><button class="btn" data-ptstop>Stop</button></section>`:""}
   <section class="sheet stack"><div class="row" style="justify-content:space-between"><b>Exam ready</b><b class="mono">${rd}%</b></div><div class="progress" style="height:14px"><i style="width:${rd}%;background:var(--accent)"></i></div><div class="row small muted" style="justify-content:space-between"><span>Minimum ${minDone}/${minN} · bonus ${Math.max(0,done-minDone)}/${tasks.length-minN}</span><span>Goals ${CHECKPOINTS.filter(c=>cpStatus(c).done).length}/${CHECKPOINTS.length}</span></div></section>
-  <section class="sheet stack"><div class="row" style="justify-content:space-between"><b>This week</b><span class="small muted">${SPRINT[dkey()]?"Mock week":wk?`Week ${wk}: ${esc(plan.t)}`:"Baseline week"}</span></div><p class="small muted">${SPRINT[dkey()]?"Mocks: Lit Paper 2 Mon, Maths Paper 1 Tue, Chemistry Paper 1 Thu. Today's quests are built for them.":esc(plan.d)}</p>${weekStrip()}<p class="small muted">${paceLine()}</p></section>
+
   ${false&&cp?`<section class="sheet stack" style="border-left:4px solid ${cs.late?"var(--bad)":"var(--accent)"}"><div class="row" style="justify-content:space-between"><div class="eyebrow">Checkpoint ${cp.id} of ${CHECKPOINTS.length}</div><span class="mono small">${cs.a}/${cs.n}</span></div><h3>${esc(cp.name)}</h3><p class="small muted">${esc(cp.goal)}${cs.late?" · overdue, catch-up block added below":""}</p><div class="progress"><i style="width:${pct(cs.a,cs.n)}%"></i></div></section>`:""}
   <section class="sheet"><h2>Today's quests</h2><p class="small muted">Clear the 2 daily minimum quests to bank your day. Bonus quests earn extra XP. Do as many as you can finish.</p><div>${tasks.map((t,i)=>(t.done||i!==ci)?`<div class="task" style="${t.done?"opacity:.55":""}"><span class="tick ${t.done?"done":""}" aria-hidden="true">${t.done?"✓":i+1}</span><div class="tx"><div style="font-weight:700">${t.sid?stag(t.sid)+" ":""}${esc(t.title)}</div><div class="small muted">${!t.done?(i<minN?"Daily minimum":"Bonus quest"):esc(t.target)}</div></div>${!t.done?`<button class="btn ghost" style="min-height:36px;padding:6px 10px" data-pick="${i}">Do this</button>`:""}</div>`:`<div class="task cq" style="border:2px solid var(--accent);border-radius:12px;padding:14px;flex-direction:column;align-items:stretch;gap:10px"><div class="eyebrow" style="width:100%">${i<minN?"Daily minimum":"Bonus quest"}</div><span class="tick ${t.done?"done":""}" aria-hidden="true">${t.done?"✓":""}</span><div class="tx"><div style="font-weight:700">${t.sid?stag(t.sid)+" ":""}${esc(t.title)}</div><div class="small muted">${esc(t.target)}</div>
   ${t.real&&!t.done&&LEARN[t.topic]&&mastery(t.sid,t.topic,topicStats(t.sid)[t.topic]||{}).k<=2?`<div class="row" style="margin-top:8px"><a class="btn" style="text-decoration:none;border-color:var(--hl)" href="${esc(LEARN[t.topic].url)}" target="_blank" rel="noopener">0. Learn it first ↗</a><span class="small muted">${esc(LEARN[t.topic].label)}</span></div>`:""}
@@ -488,7 +523,8 @@ function renderToday(){
   ${t.kind==="paper"&&t.paper&&!t.done?`<div class="row" style="margin-top:8px"><a class="btn" style="text-decoration:none" href="${esc(t.paper.qp)}" target="_blank" rel="noopener">Question paper ↗</a><button class="btn" data-ptimer="${t.paper.mins||90}">Start ${t.paper.mins||90} min timer</button><a class="btn" style="text-decoration:none" href="${esc(t.paper.ms)}" target="_blank" rel="noopener">Mark scheme ↗</a>${t.paper.insert?`<a class="btn" style="text-decoration:none" href="${esc(t.paper.insert)}" target="_blank" rel="noopener">Insert ↗</a>`:""}${t.paper.prerelease?`<a class="btn" style="text-decoration:none" href="${esc(t.paper.prerelease)}" target="_blank" rel="noopener">Pre-release ↗</a>`:""}</div>${t.paper.note?`<p class="small muted" style="margin-top:6px">${esc(t.paper.note)}</p>`:""}
    <div class="row" style="margin-top:8px"><label for="tp-score" class="small">Score</label><input id="tp-score" type="number" min="0" max="${t.paper.marks}" style="width:90px"><span class="small muted">/ ${t.paper.marks}</span><input id="tp-redo" type="text" placeholder="Qs you dropped marks on" style="flex:1;min-width:140px"><button class="btn primary" data-tpsave="${i}">Save</button></div>`:""}</div>
   ${t.done&&t.kind!=="topic"||t.kind==="paper"&&t.paper||t.real&&!t.done?"":`<button class="btn ${i===ci?"primary":""}" data-task="${i}">${t.done?"More":"Start"}</button>`}</div>`).join("")}</div>
-  ${!SPRINT[dkey()]&&ROTA[new Date().getDay()].note?`<p class="small muted" style="margin-top:8px">${esc(ROTA[new Date().getDay()].note)}</p>`:""}</section>
+  ${false&&ROTA[new Date().getDay()].note?`<p class="small muted" style="margin-top:8px">${esc(ROTA[new Date().getDay()].note)}</p>`:""}</section>
+  ${roundPanel()}
   ${mockCards()}
   <button class="btn ghost" data-mapopen="more">${View.mapOpen.more?"Hide grades ▲":"Predicted grades ▼"}</button>${View.mapOpen.more?`<section class="stack"><h2>Where you stand</h2>${gradeStrip()}</section><section class="sheet"><div class="eyebrow">This week</div><p style="margin-top:6px">${esc(plan.d)}</p>${weekStrip()}</section>`:""}</div>`;
 }
@@ -497,16 +533,21 @@ function mockCards(){const today=dnum();const live=MOCKS.filter(m=>dnum(pkey(m.d
  return live.map(m=>{const left=dnum(pkey(m.date))-today;const tm=DATA[m.sid].topicMap||{};const th=topicHealth(m.sid).filter(t=>m.pick(tm[t.id]||{}));const sec=th.filter(t=>t.m.k>=3).length;
   const weak=th.slice().sort((a,b)=>(a.m.k-b.m.k)||((a.health??-1)-(b.health??-1))).slice(0,6);
   return `<section class="sheet stack" style="border-left:4px solid var(--c-${m.sid})"><div class="row" style="justify-content:space-between"><div class="eyebrow">Mock coming up</div><b class="mono">${left===0?"Today":left+" day"+(left>1?"s":"")}</b></div><h3>${esc(m.label)}</h3><p class="small muted">${esc(m.note)}</p><div class="progress"><i style="width:${pct(sec,th.length)}%;background:var(--c-${m.sid})"></i></div><p class="small muted">${sec}/${th.length} topics Secure. Start with the weakest:</p><div class="row" style="gap:6px">${weak.map(t=>`<button class="chip" data-wt="${m.sid}|${t.id}">${esc(t.name.length>34?t.name.slice(0,32)+"...":t.name)}</button>`).join("")}</div></section>`}).join("")}
+function roundPanel(){const R=curRound();const dl=daysLeft(R);let a=0,n=0;const rows=SUBJ.map(s2=>{const [x,y]=roundProg(s2.id,R,3);a+=x;n+=y;return `<div class="row small" style="gap:8px"><span style="width:84px">${stag(s2.id)}</span><span class="progress" style="flex:1;height:8px"><i style="width:${pct(x,y)}%;background:var(--c-${s2.id})"></i></span><span class="mono" style="width:44px;text-align:right">${x}/${y}</span></div>`}).join("");
+  const left=n-a;const wks=Math.max(1,dl/7);const need=Math.ceil(left/wks);const nx=ROUNDS.find(r=>r.id===R.id+1);
+  return `<section class="sheet stack" style="border-left:4px solid var(--accent)"><div class="row" style="justify-content:space-between"><b>${esc(R.name)}</b><span class="small muted">${pkey(R.from).toLocaleDateString("en-GB",{day:"numeric",month:"short"})} to ${pkey(R.to).toLocaleDateString("en-GB",{day:"numeric",month:"short"})} · ${dl} days left</span></div>
+  <p class="small muted">${esc(R.d)}</p>${R.id<=3?`<div class="stack" style="gap:6px">${rows}</div><p class="small"><b>${a}/${n}</b> of this round's topics Secure. ${left?`To finish on time: about <b>${need} topics a week</b>.`:"Round complete. Today moves on to keeping it fresh and harder questions."}</p>`:""}
+  ${weekStrip()}<p class="small muted">${paceLine()}${nx?` Next: ${esc(nx.name)} from ${pkey(nx.from).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}.`:""}</p></section>`}
 function paceLine(){const dd=D("daily");const now=new Date();const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));let n=0;for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const o=dd[dkey(d)];if(o&&(o._min||o._t&&Object.keys(o._t).length>=2))n++}
  const dw=n===1?"day":"days";return n>=5?`${n} ${dw} this week with the minimum cleared. On pace.`:`${n} ${dw} this week with the minimum cleared. Aim for 5. Rest days are fine, just don't let a week go quiet.`}
 function weekStrip(){const dd=D("daily");const now=new Date();const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));
   return `<div class="row" style="margin-top:10px;gap:6px;flex-wrap:nowrap">${["M","T","W","T","F","S","S"].map((l,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const k=dkey(d);const o=dd[k];const n=o&&o._t?Object.keys(o._t).length:0;const act=!!o;const isT=k===dkey();
     return `<div style="flex:1;text-align:center"><div class="small muted">${l}</div><div style="height:28px;border-radius:6px;margin-top:2px;display:grid;place-items:center;font-size:.75rem;font-weight:700;background:${n>=3?"var(--good)":act?"var(--good-bg)":"var(--rule)"};color:${n>=3?"var(--accent-ink)":"var(--ink)"};${isT?"outline:2px solid var(--ink);outline-offset:1px":""}">${n||""}</div></div>`}).join("")}</div><p class="small muted" style="margin-top:6px">Number = targets hit that day.</p>`}
 /* real past papers: worked oldest first; the newest quarter of each subject's list is kept back for mock weeks */
-function paperSubjectToday(){const wk=weekNo();const day=new Date().getDay();
-  if([7,8,12].includes(wk)&&day!==6){const order=["maths","englit","science","englang","geography","maths","science"];return order[day]}
-  return SUBJ[(Math.max(1,wk)-1)%SUBJ.length].id}
-function nextPaper(sid,mock){const list=PAPERS[sid]||[];if(!list.length)return null;const done=new Set((D("papers").list||[]).map(p=>p.pid).filter(Boolean));
+function paperSubjectToday(){const day=new Date().getDay();const R=curRound();
+  if(R.id===5&&day!==6){const order=["maths","englit","science","englang","geography","maths","science"];return order[day]}
+  const n=Math.floor((pkey(dkey())-pkey(R.from))/864e5/7)*2+(day===0?1:0);const subs=SUBJ.map(x=>x.id).filter(id=>R.id>3||R.paper[id]!==undefined);return subs[n%subs.length]}
+function nextPaper(sid,mock,re){const list0=PAPERS[sid]||[];const list=re?list0.filter(p=>re.test(p.name)):list0;if(!list.length)return null;const done=new Set((D("papers").list||[]).map(p=>p.pid).filter(Boolean));
   const cut=Math.floor(list.length*0.75);const pool=mock?[...list.slice(cut),...list.slice(0,cut)]:list.slice(0,cut);
   return pool.find(p=>!done.has(p.id))||list.find(p=>!done.has(p.id))||null}
 function lastPractised(){let best=null;SUBJ.forEach(s=>{Object.entries(D("qa_"+s.id)).forEach(([id,a])=>{const q=QIDX[id];if(q&&a.t<new Date().setHours(0,0,0,0)&&(!best||a.t>best.t))best={t:a.t,sid:s.id,tid:q.topic}})});return best}
@@ -516,7 +557,7 @@ function startTask(i){const t=todayTasks()[i];if(!t)return;
   if(t.kind==="corr"||t.kind==="paper")return go("papers");
   if(t.kind==="baseline")return startBaseline(t.sid);
   if(t.kind==="cards")return startDeck(null);
-  runBlock({kind:t.kind,sid:t.sid,topic:t.topic,key:t.key,re:t.re||null,round:1});
+  runBlock({kind:t.kind,sid:t.sid,topic:t.topic,key:t.key,re:t.re||null,tids:t.tids||null,round:1});
 }
 /* build a set by total marks, not question count, so a block matches real exam pace */
 function pickSet(pool,targetMarks,qa,order){
@@ -524,7 +565,7 @@ function pickSet(pool,targetMarks,qa,order){
   const ordered=order==="mixed"?shuffle([...unseen.slice(0,8),...weak.slice(0,6),...rest.slice(0,4)]).concat(unseen.slice(8),weak.slice(6),rest.slice(4)):[...unseen,...weak,...rest];
   const out=[];let mk=0;for(const q of ordered){if(mk>=targetMarks)break;if(out.length&&mk+q.marks>targetMarks*1.4)continue;out.push(q);mk+=q.marks}
   return order==="mixed"?out:out.sort((a,b)=>a.level-b.level)}
-function blockQs(b){const qs=DATA[b.sid].questions;const qa=D("qa_"+b.sid);const late=weekNo()>=9;
+function blockQs(b){const qs0=DATA[b.sid].questions;const qs=b.tids&&b.kind!=="topic"?(()=>{const T=new Set(b.tids);const f=qs0.filter(q=>T.has(q.topic));return f.length>=12?f:qs0})():qs0;const qa=D("qa_"+b.sid);const late=curRound().id>=4;
   if(b.kind==="topic"){let pool=qs.filter(q=>q.topic===b.topic&&(!late||q.level>=2)&&(!b.re||b.re.test(q.q)));if(pool.length<4)pool=qs.filter(q=>q.topic===b.topic&&(!b.re||b.re.test(q.q)));if(pool.length<4)pool=qs.filter(q=>q.topic===b.topic);return pickSet(pool,25,qa)}
   if(b.kind==="mixed"){const touched=new Set(Object.keys(qa).map(id=>QIDX[id]&&QIDX[id].topic).filter(Boolean));let pool=qs.filter(q=>touched.has(q.topic)&&q.marks<=6);if(touched.size<3)pool=qs.filter(q=>q.marks<=6);return pickSet(pool,30,qa,"mixed")}
   if(b.kind==="drill"){const spec={maths:[q=>q.level===3,20],science:[q=>q.type==="written"&&q.marks>=4,18],geography:[q=>q.type==="written"&&q.marks>=6,15],englit:[q=>q.type==="written"&&q.marks>=4,20],englang:[q=>q.type==="written"&&q.marks>=8,16]}[b.sid];
@@ -649,7 +690,7 @@ setInterval(()=>{const pt=document.getElementById("ptimer");if(pt&&View.ptimer){
 /* ===== MAP: the game view ===== */
 function hcol(h){return h==null?"var(--rule)":h>=80?"var(--good)":h>=60?"var(--warn)":"var(--bad)"}
 function cpNow(){const c=nextCheckpoint();if(!c)return `<p class="small muted">All checkpoints done.</p>`;const s=cpStatus(c);return `<div class="task"><span class="tick" aria-hidden="true">→</span><div class="tx"><div class="eyebrow">Next goal · ${esc(CP_STAGES[c.stage][0])}</div><div style="font-weight:700">${esc(c.name)}</div><div class="small muted">${esc(c.goal)}</div><div class="progress" style="margin-top:6px"><i style="width:${pct(s.a,s.n)}%"></i></div></div><span class="mono small">${s.a}/${s.n}</span></div>`}
-function cpRow(c){const s=cpStatus(c);return `<div class="task" style="padding:8px 0"><span class="tick ${s.done?"done":""}" aria-hidden="true">${s.done?"✓":""}</span><div class="tx"><div style="font-weight:700">${esc(c.name)}</div><div class="small muted">${esc(c.goal)}</div><div class="progress" style="margin-top:4px;height:6px"><i style="width:${pct(s.a,s.n)}%;${s.done?"background:var(--good)":""}"></i></div></div><span class="mono small">${s.a}/${s.n}</span></div>`}
+function cpRow(c){const s=cpStatus(c);return `<div class="task" style="padding:8px 0"><span class="tick ${s.done?"done":""}" aria-hidden="true">${s.done?"✓":""}</span><div class="tx"><div style="font-weight:700">${esc(c.name)}</div><div class="small muted">${esc(c.goal)} · <b style="color:${s.late?"var(--bad)":"inherit"}">${s.done?"done":s.late?"overdue, was due ":"by "}${s.done?"":pkey(c.by).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}</b></div><div class="progress" style="margin-top:4px;height:6px"><i style="width:${pct(s.a,s.n)}%;${s.done?"background:var(--good)":""}"></i></div></div><span class="mono small">${s.a}/${s.n}</span></div>`}
 function cpList(){return `<div class="stack">${CP_STAGES.map((st,i)=>{const cs=CHECKPOINTS.filter(c=>c.stage===i);const d=cs.filter(c=>cpStatus(c).done).length;return `<div><div class="row" style="justify-content:space-between"><b>Stage ${i+1}: ${esc(st[0])}</b><span class="small mono muted">${d}/${cs.length}</span></div><div class="small muted">${esc(st[1])}</div>${cs.map(cpRow).join("")}</div>`}).join("")}</div>`}
 function renderMap(){const xp=xpTotal();const X=lvlFor(xp);
   return `<div class="stack"><header class="top"><div><div class="eyebrow">Progress map</div><h1>Lv ${X.L} · ${lname(X.L)}</h1><p class="muted">${xp.toLocaleString("en-GB")} XP · ${X.next-xp} to level ${X.L+1} · ${streak()}-day streak</p></div></header>${noteHtml()}
@@ -817,18 +858,20 @@ function renderPlan(){
    englit:"Each text is a topic: Macbeth, A Christmas Carol, An Inspector Calls, Power and Conflict and Unseen. You build quote cards, plan essays and blurt them.",
    geography:"Paper 1 is physical (coasts, glacial, rainforests, hot deserts), Paper 2 is human (Rio, London, Brazil, food) and Paper 3 is fieldwork (Stratford and Regent's Park)."};
   const list=(a,f)=>a&&a.length?`<ul class="stack small" style="gap:4px;padding-left:18px;margin:0">${a.map(f).join("")}</ul>`:"";
-  return `<div class="stack"><header class="top"><div><div class="eyebrow">Your plan</div><h1>How this works</h1><p class="muted">No hours and no deadlines. Hit your targets, then you're done for the day.</p></div></header>
+  return `<div class="stack"><header class="top"><div><div class="eyebrow">Your plan</div><h1>How this works</h1><p class="muted">Paper by paper, with an end date for each round. Hit your daily targets and you stay on time.</p></div></header>
   <section class="sheet stack"><h2>Every day</h2>
    <div class="task"><span class="tick" aria-hidden="true">1</span><div class="tx"><b>Open Today.</b> It tells you what to do. Don't choose anything.</div></div>
    <div class="task"><span class="tick" aria-hidden="true">2</span><div class="tx"><b>Do the "Do this now" card.</b> Real exam questions first, then the app questions on the gaps. Hit the target score.</div></div>
    <div class="task"><span class="tick" aria-hidden="true">3</span><div class="tx"><b>Tick off every target.</b> When they're all ticked, you're done. Missed a target? It stays until you hit it.</div></div>
    <p class="small muted">Also every day: clear your flashcards and blurt yesterday's topic (not Maths or English Language). Weekends are the same but with a full real paper.</p></section>
-  <section class="sheet stack"><h2>The route to a 9</h2><p class="small muted">Every stage has a gate. You only move on when you've hit it, so nothing is skipped and nothing is left to luck.</p>
-   ${[["1","Find where you start","Baseline test in every subject. This sets your starting level, and the Today list aims at your weakest high-mark topics.","Gate: all 5 baselines done"],["2","Cover everything","Every topic gets a first go: learn it (video link), real exam questions, then app questions on your gaps. Flashcards every day.","Gate: every topic started"],["3","Make it solid","Repeat each topic until you score 75%+. Missed targets come back with fresh questions. Topics fade if you leave them, so they come back.","Gate: every topic Secure"],["4","Prove it on real papers","Real exam papers with the official mark scheme. Every dropped mark gets redone. This is the real test, not the app's questions.","Gate: 70%, then 80%+ on a real paper per subject"],["5","Master it","Harder grade 8-9 questions, long answers, essays. A topic is Mastered at 85%+ on those on two days a week apart.","Gate: every topic Mastered"],["6","Exam ready","Full papers in exam conditions, all papers per subject, kept fresh until May.","Gate: 90%+ on real papers"]].map(([n,t,d,g])=>`<div class="task" style="align-items:flex-start"><span class="tick" aria-hidden="true">${n}</span><div class="tx"><b>${t}</b><div class="small">${d}</div><div class="small muted"><b>${g}</b></div></div></div>`).join("")}
-   <p class="small muted"><b>Rough pace (a guide, not a deadline):</b> stages 1 and 2 by the end of November, stage 3 by Christmas, stage 4 over Christmas, stage 5 in January, stage 6 from February to the exams in May and June.</p>
-   <p class="small"><b>The honest bit:</b> nothing can promise a grade. But if you've hit all the gates, you're scoring 90% on real papers marked with the real mark scheme, and a 9 needs about 71% to 90% depending on the subject. That's the proof you're ready.</p></section>
+  <section class="sheet stack"><h2>The timeline: paper by paper</h2><p class="small muted">The whole course is split by exam paper. Each round has an end date. Today always gives you the topics from the current round that you're furthest behind on.</p>
+   ${ROUNDS.map(R=>{const cur=R.id===curRound().id;const past=dkey()>R.to;let a=0,n=0;if(R.id<=3)SUBJ.forEach(s2=>{const [x,y]=roundProg(s2.id,R,3);a+=x;n+=y});
+     return `<div class="task" style="${cur?"border:2px solid var(--accent);border-radius:12px;padding:10px":past?"opacity:.6":""}"><span class="tick ${R.id<=3&&n&&a>=n?"done":""}" aria-hidden="true">${R.id<=3&&n&&a>=n?"✓":R.id}</span><div class="tx"><b>${esc(R.name)}</b>${cur?` <span class="chip" style="cursor:default">now</span>`:""}<div class="small muted">${pkey(R.from).toLocaleDateString("en-GB",{day:"numeric",month:"short"})} to ${pkey(R.to).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}${R.id<=3?` · ${a}/${n} topics Secure`:""}</div><div class="small">${esc(R.d)}</div></div></div>`}).join("")}
+   <p class="small"><b>Why this order:</b> each round finishes a whole exam paper's content in every subject, so you get to practise full real papers early. Topics from earlier rounds come back automatically when they start to fade.</p>
+   <p class="small"><b>The pace:</b> rounds 1 to 3 need about 2 topics a day on school days and 3 at weekends and holidays. If a round's end date passes and topics aren't Secure, Today adds catch-up quests until they are. Exam dates are roughly mid-May to June 2027: check the real timetable with school.</p>
+   <p class="small"><b>The honest bit:</b> nothing can promise a grade. But if every topic is Mastered and you're scoring 90% on real papers marked with the real mark scheme, and a 9 needs roughly 71% to 89% depending on the subject, you're ready.</p></section>
   <section class="sheet stack"><h2>Your goals</h2>
-   <p><b>Grade 9 in all five subjects, ideally 90%+ on every paper.</b> ${CHECKPOINTS.length} small goals in 6 stages get you there. They are goals, not dates: hit them as fast as you can.</p>
+   <p><b>Grade 9 in all five subjects, ideally 90%+ on every paper.</b> ${CHECKPOINTS.length} small goals in 6 stages get you there. Each one has a date. Miss it and Today adds catch-up quests.</p>
    ${cpList()}</section>
   <section class="sheet stack"><h2>Getting the grade is simple</h2>
    <ul class="stack" style="gap:6px;padding-left:18px;margin:0"><li><b>Test yourself, don't reread.</b> Questions and blurting beat notes every time.</li><li><b>Spend your time on what you get wrong.</b> A topic you already know needs little. A weak one needs the most.</li><li><b>Keep topics fresh.</b> Red means it's fading. Do it again before it drops.</li><li><b>Do real papers and fix every dropped mark.</b> That's what the exam is.</li></ul>
