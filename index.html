@@ -182,27 +182,35 @@ const ROTA=[ // index by getDay(): 0 Sun..6 Sat
 /* ===== Rounds: paper by paper ===== */
 const ALLT=()=>true;
 const ROUNDS=[
- {id:1,from:"2026-12-03",to:"2027-01-03",name:"Round 1: Paper 1s",short:"Paper 1",
+ {id:1,from:"2026-12-03",to:"2026-12-27",name:"Round 1: Paper 1s",short:"Paper 1",
   d:"Every subject's Paper 1 content to Secure: Maths number and ratio, Biology, Chemistry and Physics Paper 1, Lit Paper 1 (Macbeth, A Christmas Carol), Lang Paper 1, Geography Paper 1 (physical).",
   pick:{maths:t=>/Number|Ratio/.test(t.area),science:t=>/Paper 1/.test(t.paper),englit:t=>/Paper 1|All/.test(t.paper),englang:t=>/Paper 1/.test(t.paper),geography:t=>/Paper 1|All/.test(t.paper)},
   paper:{maths:/Paper 1H/,science:/Paper 1H/,englit:/Paper 1:/,englang:/Paper 1:/,geography:/Paper 1:/}},
- {id:2,from:"2027-01-04",to:"2027-02-07",name:"Round 2: Paper 2s",short:"Paper 2",
+ {id:2,from:"2026-12-28",to:"2027-01-24",name:"Round 2: Paper 2s",short:"Paper 2",
   d:"Every subject's Paper 2 content to Secure: Maths algebra, Biology, Chemistry and Physics Paper 2, Lit Paper 2 (An Inspector Calls, Power and Conflict, Unseen), Lang Paper 2, Geography Paper 2 (human). Paper 1 topics get kept fresh.",
   pick:{maths:t=>/Algebra/.test(t.area),science:t=>/Paper 2/.test(t.paper),englit:t=>/Paper 2|All/.test(t.paper),englang:t=>/Paper 2/.test(t.paper),geography:t=>/Paper 2|All/.test(t.paper)},
   paper:{maths:/Paper 2H/,science:/Paper 2H/,englit:/Paper 2:/,englang:/Paper 2:/,geography:/Paper 2:/}},
- {id:3,from:"2027-02-08",to:"2027-02-28",name:"Round 3: Paper 3s and every gap",short:"Paper 3 + gaps",
+ {id:3,from:"2027-01-25",to:"2027-02-07",name:"Round 3: Paper 3s and every gap",short:"Paper 3 + gaps",
   d:"Maths geometry, probability and statistics, Geography Paper 3 (fieldwork and the issue). Every other topic in every subject that still isn't Secure. By the end, the whole course is Secure.",
   pick:{maths:t=>/Geometry|Probability|Statistics/.test(t.area),science:ALLT,englit:ALLT,englang:ALLT,geography:t=>/Paper 3|All/.test(t.paper)},
+  sched:{maths:t=>/Geometry|Probability|Statistics/.test(t.area),geography:t=>/Paper 3/.test(t.paper)},
   paper:{maths:/Paper 3H/,science:null,englit:null,englang:null,geography:/Paper 3:/}},
- {id:4,from:"2027-03-01",to:"2027-04-04",name:"Round 4: Grade 8-9 on real papers",short:"Grade 8-9",
-  d:"Harder questions only, long answers drilled, two real papers a week, Paper 1s then Paper 2s. Every topic pushed from Secure to Mastered.",
+ {id:4,from:"2027-02-08",to:"2027-02-28",name:"Round 4: Exam ready (full papers)",short:"Exam ready",
+  d:"Full real papers in exam conditions, Paper 1s then Paper 2s, corrections the same day, harder grade 8-9 questions on your weakest topics. By 28 Feb you can sit any paper in any subject.",
   pick:{maths:ALLT,science:ALLT,englit:ALLT,englang:ALLT,geography:ALLT},paper:{}},
- {id:5,from:"2027-04-05",to:"2027-05-09",name:"Round 5: Full mocks and fix-up",short:"Mocks",
-  d:"A real paper most days in exam conditions, corrections the same day, fading topics rescued. Goal: 90% on every paper.",
+ {id:5,from:"2027-03-01",to:"2027-05-09",name:"Round 5: Master it and 90%",short:"Master",
+  d:"Every topic pushed to Mastered, real papers most days, fading topics rescued. Goal: 90% on every paper before the exams.",
   pick:{maths:ALLT,science:ALLT,englit:ALLT,englang:ALLT,geography:ALLT},paper:{}},
  {id:6,from:"2027-05-10",to:"2027-06-30",name:"Exam season",short:"Exams",
   d:"Keep everything fresh. Before each exam: that paper's topics and one more real paper.",
   pick:{maths:ALLT,science:ALLT,englit:ALLT,englang:ALLT,geography:ALLT},paper:{}}];
+function monOf(k){const d=pkey(k);d.setDate(d.getDate()-((d.getDay()+6)%7));return d}
+function rWeeks(R){return Math.max(1,Math.round((monOf(R.to)-monOf(R.from))/6048e5)+1)}
+function rWeek(R,k){return Math.max(0,Math.min(rWeeks(R)-1,Math.round((monOf(k||dkey())-monOf(R.from))/6048e5)))}
+const SCHED={};
+function schedule(R){if(SCHED[R.id])return SCHED[R.id];const W=rWeeks(R);const out={};SUBJ.forEach(s2=>{const L=(R.sched?DATA[s2.id].topics.filter(R.sched[s2.id]||(()=>false)):roundTopics(s2.id,R)).map(t=>({t,w:topicWeight(s2.id,t.id)})).sort((a,b)=>b.w-a.w);const tot=(pkey(R.to)-pkey(R.from))/864e5+1;const cum=[];let c=0;for(let w=0;w<W;w++){const m=monOf(R.from);m.setDate(m.getDate()+7*w);const e=new Date(m);e.setDate(m.getDate()+6);const a=pkey(R.from)>m?pkey(R.from):m,b=pkey(R.to)<e?pkey(R.to):e;c+=(b-a)/864e5+1;cum.push(c/tot)}
+ out[s2.id]=L.map((x,i)=>{const f=(i+0.5)/Math.max(1,L.length);let wk=cum.findIndex(v=>f<=v);if(wk<0)wk=W-1;return {tid:x.t.id,name:x.t.name,wk}})});return SCHED[R.id]=out}
+function dueNow(sid,R){const wk=rWeek(R);const ts=topicStats(sid);return schedule(R)[sid].filter(x=>x.wk<=wk&&mastery(sid,x.tid,ts[x.tid]||{}).k<3)}
 function curRound(){const k=dkey();return ROUNDS.find(r=>k>=r.from&&k<=r.to)||(k<ROUNDS[0].from?ROUNDS[0]:ROUNDS[ROUNDS.length-1])}
 function roundTopics(sid,R){R=R||curRound();const f=R.pick[sid]||ALLT;return DATA[sid].topics.filter(f)}
 function roundProg(sid,R,k){R=R||curRound();k=k||3;const ts=topicStats(sid);const L=roundTopics(sid,R);let a=0;L.forEach(t=>{if(mastery(sid,t.id,ts[t.id]||{}).k>=k)a++});return [a,L.length]}
@@ -212,7 +220,7 @@ const NOBLURT=["maths","englang"];
 const TARGET={topic:80,mixed:80,drill:75,blurt:80};
 function subCount(sid,k){const ts=Object.values(topicStats(sid));let a=0;ts.forEach(t=>{if(mastery(sid,t.id,t).k>=k)a++});return [a,ts.length]}
 function cardsSeen(n){let a=0;SUBJ.forEach(s=>{if(dueCards(s.id).seen>=n)a++});return [a,SUBJ.length]}
-const CP_STAGES=[["Start","Baselines and flashcards"],["Round 1","Paper 1s Secure"],["Round 2","Paper 2s Secure"],["Round 3","Paper 3s and every gap"],["Round 4","Grade 8-9, Mastered"],["Round 5","90% on real papers"]];
+const CP_STAGES=[["Start","Baselines and flashcards"],["Round 1","Paper 1s Secure"],["Round 2","Paper 2s Secure"],["Round 3","Paper 3s and every gap"],["Round 4","Exam ready by 28 Feb"],["Round 5","Mastered, 90% on real papers"]];
 const CHECKPOINTS=(()=>{const L=[];let id=0;const add=(stage,name,goal,by,test)=>L.push({id:++id,stage,name,goal,by,test});
  add(0,"All 5 baselines","Finish the baseline test in every subject","2026-12-06",()=>{const b=D("baseline");return [SUBJ.filter(s=>b[s.id]).length,SUBJ.length]});
  add(0,"Card starter","See at least 50 flashcards in every subject","2026-12-10",()=>cardsSeen(50));
@@ -220,9 +228,9 @@ const CHECKPOINTS=(()=>{const L=[];let id=0;const add=(stage,name,goal,by,test)=
   add(ri+1,`${R.short}: every topic started`,`Every ${R.short} topic in every subject attempted`,midk,()=>{let a=0,n=0;SUBJ.forEach(s=>{const [x,y]=roundProg(s.id,R,2);a+=x;n+=y});return [a,n]});
   SUBJ.forEach(s=>add(ri+1,`${s.short} ${R.short}: all Secure`,`Every ${s.short} topic in ${R.name.split(": ")[1]} at Secure (75%+)`,R.to,()=>roundProg(s.id,R,3)));
   add(ri+1,`${R.short}: real paper at 70%+`,`A real ${R.short} paper in each subject scored 70%+`,R.to,()=>{const ok=SUBJ.filter(s=>{const re=R.paper[s.id];return re===undefined||re===null?paperHit(s.id,null,70):paperHit(s.id,re,70)});return [ok.length,SUBJ.length]})});
- add(4,"Whole course Secure","Every topic in every subject at Secure","2027-03-14",()=>topicCount(k=>k>=3));
- add(4,"Papers at 80%+","Latest real paper in every subject at 80%+","2027-04-04",()=>paperCount(80));
- add(4,"Half Mastered","Half of all topics Mastered (grade 9 level)","2027-04-04",()=>{const [a,n]=topicCount(k=>k>=4);return [Math.min(a,Math.ceil(n/2)),Math.ceil(n/2)]});
+ add(4,"Whole course Secure","Every topic in every subject at Secure","2027-02-07",()=>topicCount(k=>k>=3));
+ add(4,"Papers at 80%+","Latest real paper in every subject at 80%+","2027-02-28",()=>paperCount(80));
+ add(5,"Half Mastered","Half of all topics Mastered (grade 9 level)","2027-03-28",()=>{const [a,n]=topicCount(k=>k>=4);return [Math.min(a,Math.ceil(n/2)),Math.ceil(n/2)]});
  add(5,"Everything Mastered","Every topic Mastered and healthy","2027-05-02",()=>topicCount(k=>k>=4));
  add(5,"Papers at 90%+","Latest real paper in every subject at 90%+. The grade 9 line with margin.","2027-05-09",()=>paperCount(90));
  return L})();
@@ -258,6 +266,7 @@ function save(n){
     const body=JSON.parse(JSON.stringify(Store.docs[n]));
     Store.chain[n]=(Store.chain[n]||Promise.resolve()).then(()=>Store.db.doc("prog/"+n).set(body)).then(()=>{Store.dirty[n]=false}).catch(e=>{
       Store.dirty[n]=false;
+      if(Store.sb){goLocal("Not synced right now: saving on this device and retrying. ("+((e&&e.msg)||(e&&e.message)||"no connection")+")");return}
       if(e&&(e.code==="invalid_argument"||e.code==="not_granted"||e.code==="revoked")){goLocal("Your progress is saving on this device only. Ask Mo to share this page with you as an Editor so it syncs to his tracker.")}
       else if(e&&e.code==="quota_exceeded"){Store.note="Storage is full. Tell Mo.";render()}
     });
@@ -280,6 +289,12 @@ function sbDb(code){const pre=code+"/";
       tick().then(()=>{c._ok=true});const iv=setInterval(()=>{if(!document.hidden)tick()},20000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});return()=>{stop=true;clearInterval(iv)}}};return c}
   return {doc(p){const [coll,id]=p.split("/");return collection(coll).doc(id)},collection}}
 function codeScreen(){return `<div class="stack" style="padding-top:40px;max-width:420px;margin:0 auto"><h1>GCSE HQ</h1><p>Type your passcode to load your progress. Use the same passcode on your phone and laptop.</p><input id="pcode" class="input" autocomplete="off" autocapitalize="none" placeholder="Passcode" style="font-size:18px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><button class="btn primary" data-pcode>Start</button><p class="small muted">${esc(Store.note||"")}</p></div>`}
+function mergeDoc(l,r){if(l==null)return r;if(r==null)return l;
+  if(Array.isArray(l)&&Array.isArray(r)){const out=[...r];const ids=new Set(r.map(x=>x&&x.id).filter(Boolean));l.forEach(x=>{if(x&&x.id&&!ids.has(x.id))out.push(x)});return out}
+  if(typeof l==="object"&&typeof r==="object"&&!Array.isArray(l)&&!Array.isArray(r)){
+    if(typeof l.t==="number"&&typeof r.t==="number")return l.t>r.t?l:r;
+    const out={...r};Object.keys(l).forEach(k=>{out[k]=k in r?mergeDoc(l[k],r[k]):l[k]});return out}
+  return r}
 async function initStore(){
   let db=null;
   if(!window.claude&&sbOn()){const code=sbCode();if(!code){View.needCode=true;render();return}db=sbDb(code);Store.sb=true}
@@ -289,15 +304,19 @@ async function initStore(){
   let first=true; const timer=setTimeout(()=>{if(first){Store.note="Can't reach the shared tracker yet. Progress saves on this device until it connects.";render()}},10000);
   db.collection("prog").onSnapshot(snap=>{
     let changed=false;
+    if(Store.mode!=="db"){Store.mode="db";Store.note="";changed=true;first=true}
+    Store.synced=Date.now();
     snap.docs.forEach(d=>{ if(!DOCNAMES.includes(d.id)||Store.dirty[d.id])return;
-      const v=d.data(); if(v){Store.docs[d.id]=JSON.parse(JSON.stringify(v));lsSet(d.id,Store.docs[d.id]);changed=true} });
+      const v=d.data(); if(!v)return;const remote=JSON.parse(JSON.stringify(v));
+      if(first){const merged=mergeDoc(Store.docs[d.id]||lsGet(d.id),remote);Store.docs[d.id]=merged;lsSet(d.id,merged);if(JSON.stringify(merged)!==JSON.stringify(remote))save(d.id)}
+      else{Store.docs[d.id]=remote;lsSet(d.id,remote)}changed=true });
     if(!snap.metadata.fromCache&&first){first=false;clearTimeout(timer);
       // push any local-only progress made before the shared store answered
       DOCNAMES.forEach(n=>{ if(!snap.docs.find(x=>x.id===n)&&Object.keys(D(n)).length) save(n) });
       if(Store.note.startsWith("Can't reach"))Store.note="";
       changed=true}
     if(changed&&!View.busy)render();
-  },e=>{clearTimeout(timer);goLocal("Progress is saving on this device only right now."+(Store.sb?" Sync error: "+((e&&e.msg)||(e&&e.message)||"no connection"):""))});
+  },e=>{clearTimeout(timer);goLocal("Not synced right now: saving on this device and retrying every 20 seconds. It uploads automatically once it connects."+(Store.sb?" ("+((e&&e.msg)||(e&&e.message)||"no connection")+")":""))});
   db.collection("ans").orderBy("t","desc").limit(40).onSnapshot(s=>{Store.ansRemote=Object.fromEntries(s.docs.map(d=>{const v=d.data();return [v.qid||d.id,v]}));if(!View.busy&&View.tab==="tracker")render()},()=>{});
   db.collection("reports").orderBy("t","desc").limit(50).onSnapshot(s=>{Store.reports=s.docs.map(d=>({...d.data(),_id:d.id}));if(!View.busy&&View.tab==="tracker")render()},()=>{});
 }
@@ -474,9 +493,9 @@ function todayTasks(){
   if(missing.length<=3){
     const r=ROTA[day];const R=curRound();const early=R.id<=3;
     // 1) topic quests: the subjects furthest behind on this round's topics
-    const rank=SUBJ.map(s2=>{const [a2,n2]=roundProg(s2.id,R,3);return {sid:s2.id,left:n2-a2,frac:n2?(n2-a2)/n2:0}}).filter(x=>x.left>0).map((x,i)=>({...x,rot:(i+dnum())%SUBJ.length})).sort((x,y)=>(Math.round(y.frac*20)-Math.round(x.frac*20))||x.rot-y.rot);
+    const rank=SUBJ.map(s2=>{const [a2,n2]=roundProg(s2.id,R,3);const due=R.id<=3?dueNow(s2.id,R).length:0;return {sid:s2.id,left:n2-a2,due,frac:n2?(n2-a2)/n2:0}}).filter(x=>x.left>0).map((x,i)=>({...x,rot:(i+dnum())%SUBJ.length})).sort((x,y)=>(y.due-x.due)||(Math.round(y.frac*20)-Math.round(x.frac*20))||x.rot-y.rot);
     const nTopic=early?(day===0||day===6?3:2):1;
-    rank.slice(0,nTopic).forEach(x=>{const only=new Set(roundTopics(x.sid,R).filter(t=>mastery(x.sid,t.id,topicStats(x.sid)[t.id]||{}).k<3).map(t=>t.id));const w=weakTopics(x.sid,1,only)[0];if(!w)return;const key=`topic:${x.sid}:${w.id}`;
+    rank.slice(0,nTopic).forEach(x=>{const dn=dueNow(x.sid,R);const only=new Set(dn.length?dn.map(y=>y.tid):roundTopics(x.sid,R).filter(t=>mastery(x.sid,t.id,topicStats(x.sid)[t.id]||{}).k<3).map(t=>t.id));const w=weakTopics(x.sid,1,only)[0];if(!w)return;const key=`topic:${x.sid}:${w.id}`;
       tasks.push({kind:"topic",sid:x.sid,topic:w.id,key,real:true,title:`${R.id===3?(R.paper[x.sid]?"Paper 3":"Gap"):R.short}: ${w.name}`,target:`Real exam questions first (about 20 marks' worth), marked with the real mark scheme. ${TARGET.topic}%+ ticks it off. Under that, the app gives fresh questions on the gaps.`,doneFn:()=>taskDone(key)})});
     if(!early||rank.length<nTopic){SUBJ.map(s2=>({s2,w:weakTopics(s2.id,1)[0]})).filter(x=>x.w&&!tasks.some(t=>t.key===`topic:${x.s2.id}:${x.w.id}`)).sort((x,y)=>y.w.prio-x.w.prio).slice(0,Math.max(1,nTopic-rank.length)).forEach(({s2,w})=>{const key=`topic:${s2.id}:${w.id}`;tasks.push({kind:"topic",sid:s2.id,topic:w.id,key,real:true,title:`${w.name}`,target:`${TARGET.topic}%+ on real questions or the app set. ${R.id>=4?"Grade 6-9 questions only now.":""}`,doneFn:()=>taskDone(key)})})}
     // 2) one exam-style block from the weekly rota, kept to this round's papers
@@ -493,7 +512,7 @@ function todayTasks(){
     const recent=lastPractised();
     if(recent&&recent.tid&&!NOBLURT.includes(recent.sid)){const key=`blurt:${recent.sid}:${recent.tid}`;tasks.push({kind:"blurt",sid:recent.sid,topic:recent.tid,key,title:`Blurt: ${(DATA[recent.sid].topicMap[recent.tid]||{}).name||""}`,target:`${TARGET.blurt}%+ of the key points from memory, notes closed.`,doneFn:()=>taskDone(key)})}
     (D("papers").list||[]).filter(p=>p.redo&&!p.corr).slice(0,1).forEach(p=>tasks.push({kind:"corr",pid:p.id,title:`Corrections: ${p.name}`,target:`Redo ${p.redo} with the mark scheme until each one would get full marks.`,doneFn:()=>{const x=(D("papers").list||[]).find(y=>y.id===p.id);return !!(x&&x.corr)}}));
-    const mockWeek=R.id===5;
+    const mockWeek=R.id>=4;
     const paperDay=r.paper===true||(r.paper==="wk5"&&R.id>=2)||mockWeek||(R.id===4&&day===3);
     if(paperDay){const sid=paperSubjectToday();const np=nextPaper(sid,mockWeek,R.paper[sid]);
       tasks.push({kind:"paper",sid,paper:np,title:np?`Real paper: ${SMAP[sid].short} ${np.name}`:`Real paper: ${SMAP[sid].name}`,
@@ -533,10 +552,12 @@ function mockCards(){const today=dnum();const live=MOCKS.filter(m=>dnum(pkey(m.d
  return live.map(m=>{const left=dnum(pkey(m.date))-today;const tm=DATA[m.sid].topicMap||{};const th=topicHealth(m.sid).filter(t=>m.pick(tm[t.id]||{}));const sec=th.filter(t=>t.m.k>=3).length;
   const weak=th.slice().sort((a,b)=>(a.m.k-b.m.k)||((a.health??-1)-(b.health??-1))).slice(0,6);
   return `<section class="sheet stack" style="border-left:4px solid var(--c-${m.sid})"><div class="row" style="justify-content:space-between"><div class="eyebrow">Mock coming up</div><b class="mono">${left===0?"Today":left+" day"+(left>1?"s":"")}</b></div><h3>${esc(m.label)}</h3><p class="small muted">${esc(m.note)}</p><div class="progress"><i style="width:${pct(sec,th.length)}%;background:var(--c-${m.sid})"></i></div><p class="small muted">${sec}/${th.length} topics Secure. Start with the weakest:</p><div class="row" style="gap:6px">${weak.map(t=>`<button class="chip" data-wt="${m.sid}|${t.id}">${esc(t.name.length>34?t.name.slice(0,32)+"...":t.name)}</button>`).join("")}</div></section>`}).join("")}
+function weekDates(R,w){const m=monOf(R.from);m.setDate(m.getDate()+7*w);const e=new Date(m);e.setDate(m.getDate()+6);const a=pkey(R.from)>m?pkey(R.from):m,b=pkey(R.to)<e?pkey(R.to):e;const f=d=>d.toLocaleDateString("en-GB",{day:"numeric",month:"short"});return f(a)+" to "+f(b)}
+function weekList(R,w){const S=schedule(R);return SUBJ.map(s2=>{const L=S[s2.id].filter(x=>x.wk===w);if(!L.length)return "";const ts=topicStats(s2.id);return `<div class="small" style="margin:4px 0">${stag(s2.id)} ${L.map(x=>{const ok=mastery(s2.id,x.tid,ts[x.tid]||{}).k>=3;return `<span style="${ok?"color:var(--good);text-decoration:line-through":""}">${ok?"✓ ":""}${esc(x.name)}</span>`}).join(" · ")}</div>`}).join("")}
 function roundPanel(){const R=curRound();const dl=daysLeft(R);let a=0,n=0;const rows=SUBJ.map(s2=>{const [x,y]=roundProg(s2.id,R,3);a+=x;n+=y;return `<div class="row small" style="gap:8px"><span style="width:84px">${stag(s2.id)}</span><span class="progress" style="flex:1;height:8px"><i style="width:${pct(x,y)}%;background:var(--c-${s2.id})"></i></span><span class="mono" style="width:44px;text-align:right">${x}/${y}</span></div>`}).join("");
   const left=n-a;const wks=Math.max(1,dl/7);const need=Math.ceil(left/wks);const nx=ROUNDS.find(r=>r.id===R.id+1);
   return `<section class="sheet stack" style="border-left:4px solid var(--accent)"><div class="row" style="justify-content:space-between"><b>${esc(R.name)}</b><span class="small muted">${pkey(R.from).toLocaleDateString("en-GB",{day:"numeric",month:"short"})} to ${pkey(R.to).toLocaleDateString("en-GB",{day:"numeric",month:"short"})} · ${dl} days left</span></div>
-  <p class="small muted">${esc(R.d)}</p>${R.id<=3?`<div class="stack" style="gap:6px">${rows}</div><p class="small"><b>${a}/${n}</b> of this round's topics Secure. ${left?`To finish on time: about <b>${need} topics a week</b>.`:"Round complete. Today moves on to keeping it fresh and harder questions."}</p>`:""}
+  <p class="small muted">${esc(R.d)}</p>${R.id<=3?`<div class="stack" style="gap:6px">${rows}</div><div><b class="small">This week (${weekDates(R,rWeek(R))})</b>${weekList(R,rWeek(R))}${(()=>{let late=0;SUBJ.forEach(s2=>{late+=schedule(R)[s2.id].filter(x=>x.wk<rWeek(R)&&mastery(s2.id,x.tid,topicStats(s2.id)[x.tid]||{}).k<3).length});return late?`<p class="small" style="color:var(--bad)">${late} topic${late>1?"s":""} from earlier weeks still not Secure. Today puts them first.</p>`:""})()}</div><p class="small"><b>${a}/${n}</b> of this round's topics Secure. ${left?`To finish on time: about <b>${need} topics a week</b>.`:"Round complete. Today moves on to keeping it fresh and harder questions."}</p>`:""}
   ${weekStrip()}<p class="small muted">${paceLine()}${nx?` Next: ${esc(nx.name)} from ${pkey(nx.from).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}.`:""}</p></section>`}
 function paceLine(){const dd=D("daily");const now=new Date();const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));let n=0;for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const o=dd[dkey(d)];if(o&&(o._min||o._t&&Object.keys(o._t).length>=2))n++}
  const dw=n===1?"day":"days";return n>=5?`${n} ${dw} this week with the minimum cleared. On pace.`:`${n} ${dw} this week with the minimum cleared. Aim for 5. Rest days are fine, just don't let a week go quiet.`}
@@ -545,7 +566,7 @@ function weekStrip(){const dd=D("daily");const now=new Date();const mon=new Date
     return `<div style="flex:1;text-align:center"><div class="small muted">${l}</div><div style="height:28px;border-radius:6px;margin-top:2px;display:grid;place-items:center;font-size:.75rem;font-weight:700;background:${n>=3?"var(--good)":act?"var(--good-bg)":"var(--rule)"};color:${n>=3?"var(--accent-ink)":"var(--ink)"};${isT?"outline:2px solid var(--ink);outline-offset:1px":""}">${n||""}</div></div>`}).join("")}</div><p class="small muted" style="margin-top:6px">Number = targets hit that day.</p>`}
 /* real past papers: worked oldest first; the newest quarter of each subject's list is kept back for mock weeks */
 function paperSubjectToday(){const day=new Date().getDay();const R=curRound();
-  if(R.id===5&&day!==6){const order=["maths","englit","science","englang","geography","maths","science"];return order[day]}
+  if(R.id>=4&&day!==6){const order=["maths","englit","science","englang","geography","maths","science"];return order[day]}
   const n=Math.floor((pkey(dkey())-pkey(R.from))/864e5/7)*2+(day===0?1:0);const subs=SUBJ.map(x=>x.id).filter(id=>R.id>3||R.paper[id]!==undefined);return subs[n%subs.length]}
 function nextPaper(sid,mock,re){const list0=PAPERS[sid]||[];const list=re?list0.filter(p=>re.test(p.name)):list0;if(!list.length)return null;const done=new Set((D("papers").list||[]).map(p=>p.pid).filter(Boolean));
   const cut=Math.floor(list.length*0.75);const pool=mock?[...list.slice(cut),...list.slice(0,cut)]:list.slice(0,cut);
@@ -844,7 +865,7 @@ function badges(){const xp=xpTotal(),b=D("baseline"),pl=D("papers").list||[];let
  const st=streak();
  return [["First steps","Earn your first XP",xp>0],["Baselined","Finish all 5 baselines",SUBJ.every(s=>b[s.id])],["Warm-up","3-day streak",st>=3],["Unstoppable","7-day streak",st>=7],["Card shark","See 100 flashcards",seen>=100],["Locked in","Get a topic to Secure",k3>=1],["Master","Get a topic to Mastered",k4>=1],["Paper warrior","Log a real paper",pl.length>=1],["Top marks","Score 80%+ on a real paper",pl.some(p=>pct(p.score,p.max)>=80)],["Boss level","Get a subject to 50%",sub50>=1],["Grind","Reach 1000 XP",xp>=1000]]}
 function renderMe(){const xp=xpTotal(),X=lvlFor(xp),bg=badges();const earned=bg.filter(x=>x[2]).length;
- return `<div class="stack"><header class="top"><div><div class="eyebrow">Your character</div><h1>${lname(X.L)}</h1><p class="muted">Level ${X.L} · ${xp.toLocaleString("en-GB")} XP · 🔥 ${streak()}-day streak (one rest day a week is free)</p></div></header>${noteHtml()}${Store.sb?`<div class="row small muted" style="justify-content:space-between">Passcode: <b>${esc(sbCode()||"")}</b><button class="chip" data-switchcode>Switch passcode</button></div>`:""}
+ return `<div class="stack"><header class="top"><div><div class="eyebrow">Your character</div><h1>${lname(X.L)}</h1><p class="muted">Level ${X.L} · ${xp.toLocaleString("en-GB")} XP · 🔥 ${streak()}-day streak (one rest day a week is free)</p></div></header>${noteHtml()}${Store.sb?`<div class="row small muted" style="justify-content:space-between">Passcode: <b>${esc(sbCode()||"")}</b> · ${Store.mode==="db"&&Store.synced?`<span style="color:var(--good)">synced ${Math.max(0,Math.round((Date.now()-Store.synced)/60000))} min ago</span>`:`<span style="color:var(--bad)">not synced, saving on this device</span>`}<button class="chip" data-switchcode>Switch passcode</button></div>`:""}
  <section class="sheet stack" style="align-items:center;text-align:center"><div>${avatar(X.L,150)}</div><div style="width:100%"><div class="progress" style="height:12px"><i style="width:${X.p}%;background:var(--hl)"></i></div><p class="small muted">${X.next-xp} XP to level ${X.L+1}. ${nextUnlock(X.L)}.</p></div></section>
  <section class="sheet stack"><button class="btn ghost" data-mapopen="lvl" style="display:flex;justify-content:space-between;padding:0;border:0"><h2 style="margin:0">Level guide</h2><span class="small muted">${View.mapOpen.lvl?"Hide ▲":"What each level means ▼"}</span></button><p class="small muted">XP only comes from real work: 2 per mark you earn, 1 per flashcard, 100 plus your score per real paper, 50 when a topic hits Secure, 150 when it hits Mastered. A normal 25-mark set is about 40 XP.</p>${View.mapOpen.lvl?`<div class="stack" style="gap:6px">${LVLNAME.map((n,i)=>{const L=i+1,need=60*(L-1)**2,un={3:"Cape",5:"Golden headband",8:"Cool shades",12:"Crown",15:"Legend aura"}[L];const feel=["Just started. Do your baselines.","First 30 marks of real work.","Getting into the habit.","Topics starting to stick.","Regular grinder.","A few topics Secure.","Noticeably sharper.","Lots of topics Secure.","Half the course is solid.","Mastered topics piling up.","Top-set level knowledge.","Nearly everything strong.","Exam-ready territory.","Papers at 85%+.","Grade 9 Legend. Ready."][i];
  return `<div class="row" style="justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;${L===X.L?"background:var(--good-bg);font-weight:700":""}"><span class="small"><b>Lv ${L} ${n}</b>${un?` · unlocks ${un}`:""}<br><span class="muted" style="font-weight:400">${feel}</span></span><span class="small mono muted">${need.toLocaleString("en-GB")} XP</span></div>`}).join("")}</div>`:""}</section>
@@ -867,8 +888,9 @@ function renderPlan(){
   <section class="sheet stack"><h2>The timeline: paper by paper</h2><p class="small muted">The whole course is split by exam paper. Each round has an end date. Today always gives you the topics from the current round that you're furthest behind on.</p>
    ${ROUNDS.map(R=>{const cur=R.id===curRound().id;const past=dkey()>R.to;let a=0,n=0;if(R.id<=3)SUBJ.forEach(s2=>{const [x,y]=roundProg(s2.id,R,3);a+=x;n+=y});
      return `<div class="task" style="${cur?"border:2px solid var(--accent);border-radius:12px;padding:10px":past?"opacity:.6":""}"><span class="tick ${R.id<=3&&n&&a>=n?"done":""}" aria-hidden="true">${R.id<=3&&n&&a>=n?"✓":R.id}</span><div class="tx"><b>${esc(R.name)}</b>${cur?` <span class="chip" style="cursor:default">now</span>`:""}<div class="small muted">${pkey(R.from).toLocaleDateString("en-GB",{day:"numeric",month:"short"})} to ${pkey(R.to).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}${R.id<=3?` · ${a}/${n} topics Secure`:""}</div><div class="small">${esc(R.d)}</div></div></div>`}).join("")}
+   <h3 style="margin-top:8px">Week by week</h3>${ROUNDS.filter(R=>R.id<=3).map(R=>`<details class="sheet" ${R.id===curRound().id?"open":""}><summary><b>${esc(R.name)}</b></summary>${Array.from({length:rWeeks(R)},(_,w)=>`<div style="margin-top:8px"><b class="small">Week ${w+1}: ${weekDates(R,w)}</b>${weekList(R,w)}</div>`).join("")}</details>`).join("")}
    <p class="small"><b>Why this order:</b> each round finishes a whole exam paper's content in every subject, so you get to practise full real papers early. Topics from earlier rounds come back automatically when they start to fade.</p>
-   <p class="small"><b>The pace:</b> rounds 1 to 3 need about 2 topics a day on school days and 3 at weekends and holidays. If a round's end date passes and topics aren't Secure, Today adds catch-up quests until they are. Exam dates are roughly mid-May to June 2027: check the real timetable with school.</p>
+   <p class="small"><b>The pace:</b> to be exam ready by 28 February, rounds 1 to 3 need about 2 to 3 topics a day: 2 on school days, 3 at weekends and over Christmas. If a round's end date passes and topics aren't Secure, Today adds catch-up quests until they are. Exam dates are roughly mid-May to June 2027: check the real timetable with school.</p>
    <p class="small"><b>The honest bit:</b> nothing can promise a grade. But if every topic is Mastered and you're scoring 90% on real papers marked with the real mark scheme, and a 9 needs roughly 71% to 89% depending on the subject, you're ready.</p></section>
   <section class="sheet stack"><h2>Your goals</h2>
    <p><b>Grade 9 in all five subjects, ideally 90%+ on every paper.</b> ${CHECKPOINTS.length} small goals in 6 stages get you there. Each one has a date. Miss it and Today adds catch-up quests.</p>
