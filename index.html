@@ -546,6 +546,7 @@ function renderToday(){
   <section class="sheet stack"><div class="row" style="justify-content:space-between"><b>Exam ready</b><b class="mono">${rd}%</b></div><div class="progress" style="height:14px"><i style="width:${rd}%;background:var(--accent)"></i></div><div class="row small muted" style="justify-content:space-between"><span>Minimum ${minDone}/${minN} · bonus ${Math.max(0,done-minDone)}/${tasks.length-minN}</span><span>Goals ${CHECKPOINTS.filter(c=>cpStatus(c).done).length}/${CHECKPOINTS.length}</span></div></section>
 
   ${false&&cp?`<section class="sheet stack" style="border-left:4px solid ${cs.late?"var(--bad)":"var(--accent)"}"><div class="row" style="justify-content:space-between"><div class="eyebrow">Checkpoint ${cp.id} of ${CHECKPOINTS.length}</div><span class="mono small">${cs.a}/${cs.n}</span></div><h3>${esc(cp.name)}</h3><p class="small muted">${esc(cp.goal)}${cs.late?" · overdue, catch-up block added below":""}</p><div class="progress"><i style="width:${pct(cs.a,cs.n)}%"></i></div></section>`:""}
+  ${pausedCards()}
   <section class="sheet"><h2>Today's quests</h2><p class="small muted">Clear the 2 daily minimum quests to bank your day. Bonus quests earn extra XP. Do as many as you can finish.</p><div>${tasks.map((t,i)=>(t.done||i!==ci)?`<div class="task" style="${t.done?"opacity:.55":""}"><span class="tick ${t.done?"done":""}" aria-hidden="true">${t.done?"✓":i+1}</span><div class="tx"><div style="font-weight:700">${t.sid?stag(t.sid)+" ":""}${esc(t.title)}</div><div class="small muted">${!t.done?(i<minN?"Daily minimum":"Bonus quest"):esc(t.target)}</div></div>${!t.done?`<button class="btn ghost" style="min-height:36px;padding:6px 10px" data-pick="${i}">Do this</button>`:""}</div>`:`<div class="task cq" style="border:2px solid var(--accent);border-radius:12px;padding:14px;flex-direction:column;align-items:stretch;gap:10px"><div class="eyebrow" style="width:100%">${i<minN?"Daily minimum":"Bonus quest"}</div><span class="tick ${t.done?"done":""}" aria-hidden="true">${t.done?"✓":""}</span><div class="tx"><div style="font-weight:700">${t.sid?stag(t.sid)+" ":""}${esc(t.title)}</div><div class="small muted">${esc(t.target)}</div>
   ${t.real&&!t.done&&LEARN[t.topic]&&mastery(t.sid,t.topic,topicStats(t.sid)[t.topic]||{}).k<=2?`<div class="row" style="margin-top:8px"><a class="btn" style="text-decoration:none;border-color:var(--hl)" href="${esc(LEARN[t.topic].url)}" target="_blank" rel="noopener">0. Learn it first ↗</a><span class="small muted">${esc(LEARN[t.topic].label)}</span></div>`:""}
   ${t.real&&!t.done?`<div class="row" style="margin-top:8px"><a class="btn" style="text-decoration:none" href="${realUrl(t.sid,DATA[t.sid].topicMap[t.topic])}" target="_blank" rel="noopener">1. Real exam questions ↗</a>${RLINKS[t.topic]&&RLINKS[t.topic].ms?`<a class="btn" style="text-decoration:none" href="${esc(RLINKS[t.topic].ms)}" target="_blank" rel="noopener">Mark scheme ↗</a>`:""}</div>
@@ -614,7 +615,12 @@ function runBlock(b){const qs=blockQs(b);const t=b.topic?DATA[b.sid].topicMap[b.
   View.timed=keepTimed;if(View.session){View.session.block=b;View.session.realTopic=b.kind==="topic"?b.topic:null}}
 
 /* ===== sessions ===== */
-function startSession(title,qs,kind,sid){
+function pausedList(){return (lsGet("paused")||[]).filter(p=>p&&p.S&&Date.now()-p.t<7*864e5&&Array.isArray(p.S.items)&&p.S.items.every(id=>QIDX[id]))}
+function pauseSession(){const S=View.session;if(!S||S.i>=S.items.length||!(S.res&&S.res.length||S.i>0))return;const L=pausedList().filter(p=>p.S.title!==S.title);L.unshift({S,t:Date.now()});lsSet("paused",L.slice(0,5))}
+function dropPaused(title){lsSet("paused",pausedList().filter(p=>p.S.title!==title))}
+function resumeIfPaused(title){const p=pausedList().find(x=>x.S.title===title);if(!p)return false;View.session=p.S;View.busy=true;dropPaused(title);View.flash="Carrying on where you stopped.";render();window.scrollTo(0,0);return true}
+function pausedCards(){const L=pausedList();return L.length?`<section class="sheet stack" style="border-left:4px solid var(--hl)"><b>Carry on</b>${L.map((p,i)=>`<div class="row" style="justify-content:space-between;gap:8px"><span class="small">${esc(p.S.title)} · question ${p.S.i+1} of ${p.S.items.length}</span><span class="row" style="gap:6px"><button class="btn primary" style="min-height:36px;padding:6px 12px" data-resume="${i}">Continue</button><button class="chip" data-dropp="${i}">Remove</button></span></div>`).join("")}</section>`:""}
+function startSession(title,qs,kind,sid){if(resumeIfPaused(title))return;
   if(!qs.length){View.session=null;alertMsg("No questions found for that selection yet.");return}
   View.session={title,kind,sid,items:qs.map(q=>q.id),i:0,res:[],state:{},timed:!!View.timed&&kind!=="baseline",qStart:Date.now(),over:0};View.busy=true;render();window.scrollTo(0,0)}
 function alertMsg(m){View.flash=m;render()}
@@ -967,6 +973,9 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   if(ds.pcode!==undefined){const v=($("#pcode").value||"").trim().toLowerCase().replace(/[^a-z0-9-]/g,"");if(v.length<4){Store.note="At least 4 letters or numbers.";render();return}lsSet("code",v);View.needCode=false;Store.note="";render();initStore();return}
   if(ds.tab)return go(ds.tab);
   if(ds.task)return startTask(+ds.task);
+  if(ds.resume!==undefined){const p=pausedList()[+ds.resume];if(p){dropPaused(p.S.title);View.session=p.S;View.busy=true;render();window.scrollTo(0,0)}return}
+  if(ds.dropp!==undefined){const p=pausedList()[+ds.dropp];if(p)dropPaused(p.S.title);render();return}
+  if(ds.quit!==undefined&&View.session){pauseSession();View.flash="Saved. Tap Continue on Today to carry on.";}
   if(ds.quit!==undefined||ds.done!==undefined){go(ds.done!==undefined?"today":View.tab);return}
   if(ds.again!==undefined){const S=View.session;const q=QIDX[S.items[0]];startTopic(S.sid,S.kind==="topic"&&S.title.includes("mixed")?null:q.topic,0);return}
   if(ds.opt!==undefined){const S=View.session;S.state.picked=+ds.opt;render();return}
