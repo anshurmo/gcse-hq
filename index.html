@@ -452,7 +452,7 @@ function subnav(t){const g=GROUP[t];if(!g)return "";return `<div class="row" sty
 function renderTabs(){$("#tabs").innerHTML=TABS.map(([id,l,p])=>`<button class="tab ${(GROUP[View.tab]||View.tab)===id?"on":""}" data-tab="${id}" aria-current="${(GROUP[View.tab]||View.tab)===id?"page":"false"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>${l}</button>`).join("")}
 function go(tab){View.tab=tab;View.session=null;View.deck=null;View.blurt=null;View.busy=false;if(location.hash!=="#"+tab){try{history.replaceState(null,"","#"+tab)}catch(e){location.hash=tab}}render();window.scrollTo(0,0)}
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(ROUTES.includes(h)&&h!==View.tab)go(h)});
-function render(){renderTabs();const el=$("#app");
+function render(){renderTabs();const el=$("#app");try{if(View.session)lsSet("sess",{S:View.session,t:Date.now(),tab:View.tab});else if(!View.needCode)lsSet("sess",null)}catch(e){}
   if(View.needCode){el.innerHTML=codeScreen();return}
   if(View.session){el.innerHTML=renderSession();return}
   if(View.deck){el.innerHTML=renderDeck();return}
@@ -1036,7 +1036,9 @@ document.addEventListener("submit",e=>{if(e.target.id!=="pform")return;e.prevent
 
 /* ===== boot ===== */
 (async()=>{const h=location.hash.slice(1);if(ROUTES.includes(h))View.tab=h;
-  await loadData();render();initStore();})();
+  await loadData();
+  try{const ss=lsGet("sess");if(ss&&ss.S&&Date.now()-ss.t<2*864e5&&Array.isArray(ss.S.items)&&ss.S.items.every(id=>QIDX[id])){View.session=ss.S;View.busy=true;View.tab=ss.tab||"today";View.flash="Picked up where you left off."}}catch(e){}
+  render();initStore();})();
 </script>
 
 </body></html>
