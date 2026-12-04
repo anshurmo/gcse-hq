@@ -44,6 +44,7 @@ header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:1
 .hl{background:linear-gradient(transparent 55%,var(--hl) 55%);color:inherit;padding:0 2px}
 .stack{display:flex;flex-direction:column;gap:14px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.calc{min-width:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1px;min-height:54px;padding:4px 2px;border:1px solid var(--rule);border-radius:8px;background:var(--sheet);color:var(--ink);font:inherit;cursor:pointer;position:relative}.calsub{font-size:.66rem;color:var(--ink-2)}.calok{position:absolute;right:3px;bottom:2px;font-size:.7rem;color:var(--good);font-weight:800}.calmiss{position:absolute;right:4px;bottom:0;color:var(--bad);font-weight:800}
 .sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:var(--r);padding:16px}
 .btn{font:inherit;font-weight:700;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:8px;padding:10px 14px;cursor:pointer;min-height:44px}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
@@ -436,10 +437,10 @@ function streak(){const dd=D("daily");let n=0,i=0,last=-99;let d=new Date();if(!
 
 /* ===== view state & router ===== */
 const View={mapOpen:{},tab:"today",busy:false,session:null,deck:null,pSub:"maths",pLvl:0,tSub:null};
-const TABS=[["today","Today","M4 6h16M4 12h10M4 18h7"],["map","Map","M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"],["practice","Study","M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"],["me","Me","M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0"]];
-const GROUP={practice:"practice",cards:"practice",papers:"practice",tracker:"me",plan:"me",me:"me"};
-const SUBNAV={practice:[["practice","Questions"],["cards","Cards"],["papers","Papers"]],me:[["me","Character"],["tracker","My stats"],["plan","The plan"]]};
-const ROUTES=["today","map","practice","cards","papers","me","tracker","plan"];
+const TABS=[["today","Today","M4 6h16M4 12h10M4 18h7"],["map","Map","M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"],["practice","Study","M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"],["cal","Plan","M4 6h16v14H4zM4 10h16M9 3v5M15 3v5"],["me","Me","M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0"]];
+const GROUP={practice:"practice",cards:"practice",papers:"practice",tracker:"me",cal:"cal",plan:"cal",me:"me"};
+const SUBNAV={practice:[["practice","Questions"],["cards","Cards"],["papers","Papers"]],me:[["me","Character"],["tracker","My stats"]],cal:[["cal","Calendar"],["plan","The plan"]]};
+const ROUTES=["today","map","practice","cards","papers","me","tracker","plan","cal"];
 const LVLNAME=["Rookie","Apprentice","Learner","Student","Grafter","Hustler","Sharp","Scholar","Contender","Challenger","Top Set","Specialist","Elite","Master","Grade 9 Legend"];
 const lname=L=>LVLNAME[Math.min(L-1,LVLNAME.length-1)];
 function subnav(t){const g=GROUP[t];if(!g)return "";return `<div class="row" style="margin-bottom:12px">${SUBNAV[g].map(([id,l])=>`<button class="chip ${t===id?"on":""}" data-tab="${id}">${l}</button>`).join("")}</div>`}
@@ -451,7 +452,7 @@ function render(){renderTabs();const el=$("#app");
   if(View.session){el.innerHTML=renderSession();return}
   if(View.deck){el.innerHTML=renderDeck();return}
   if(View.blurt){el.innerHTML=renderBlurt();return}
-  el.innerHTML=subnav(View.tab)+({today:renderToday,map:renderMap,practice:renderPractice,cards:renderCards,papers:renderPapers,me:renderMe,tracker:renderTracker,plan:renderPlan}[View.tab]||renderToday)();
+  el.innerHTML=subnav(View.tab)+({today:renderToday,map:renderMap,practice:renderPractice,cards:renderCards,papers:renderPapers,me:renderMe,tracker:renderTracker,plan:renderPlan,cal:renderCal}[View.tab]||renderToday)();
 }
 function noteHtml(){const f=View.flash;View.flash="";return (Store.note?`<div class="banner" role="status">${esc(Store.note)}</div>`:"")+(f?`<div class="banner" role="status">${esc(f)}</div>`:"")}
 function stag(sid){const s=SMAP[sid];return `<span class="subjtag" style="color:var(--c-${sid})"><span class="dot" style="background:var(--c-${sid})"></span>${esc(s.short)}</span>`}
@@ -495,7 +496,12 @@ function todayTasks(){
     // 1) topic quests: the subjects furthest behind on this round's topics
     const rank=SUBJ.map(s2=>{const [a2,n2]=roundProg(s2.id,R,3);const due=R.id<=3?dueNow(s2.id,R).length:0;return {sid:s2.id,left:n2-a2,due,frac:n2?(n2-a2)/n2:0}}).filter(x=>x.left>0).map((x,i)=>({...x,rot:(i+dnum())%SUBJ.length})).sort((x,y)=>(y.due-x.due)||(Math.round(y.frac*20)-Math.round(x.frac*20))||x.rot-y.rot);
     const nTopic=early?(day===0||day===6?3:2):1;
-    rank.slice(0,nTopic).forEach(x=>{const dn=dueNow(x.sid,R);const only=new Set(dn.length?dn.map(y=>y.tid):roundTopics(x.sid,R).filter(t=>mastery(x.sid,t.id,topicStats(x.sid)[t.id]||{}).k<3).map(t=>t.id));const w=weakTopics(x.sid,1,only)[0];if(!w)return;const key=`topic:${x.sid}:${w.id}`;
+    if(early){(planWeek(R,rWeek(R))[dkey()]||[]).forEach(t=>{if(mastery(t.sid,t.tid,topicStats(t.sid)[t.tid]||{}).k>=3)return;const key=`topic:${t.sid}:${t.tid}`;if(tasks.some(x=>x.key===key))return;tasks.push({kind:"topic",sid:t.sid,topic:t.tid,key,real:true,title:`${R.id===3?(R.paper[t.sid]?"Paper 3":"Gap"):R.short}: ${t.name}`,target:`On today's timetable. Real exam questions first (about 20 marks' worth), marked with the real mark scheme. ${TARGET.topic}%+ ticks it off. Under that, the app gives fresh questions on the gaps.`,doneFn:()=>taskDone(key)})})}
+    {const rv=reviewsFor(dkey()).filter(t=>mastery(t.sid,t.tid,topicStats(t.sid)[t.tid]||{}).k>=2);const by={};rv.forEach(t=>{(by[t.sid]=by[t.sid]||[]).push(t)});
+     Object.entries(by).forEach(([sid,L])=>{const key=`review:${sid}:${dkey()}`;tasks.push({kind:"mixed",review:true,sid,key,tids:L.map(t=>t.tid),title:`Spaced review: ${L.map(t=>t.name).join(", ")}`,target:`Short mixed set from memory, no notes: ${TARGET.mixed}%+. These are topics you did ${[...new Set(L.map(t=>t.gap))].join(" / ")} days ago, so they stick.`,doneFn:()=>taskDone(key)})})}
+    const nPlanned=tasks.filter(t=>t.kind==="topic").length;const have=new Set(tasks.map(t=>t.topic).filter(Boolean));
+    const overdue=early&&SUBJ.some(s2=>schedule(R)[s2.id].some(x=>x.wk<rWeek(R)&&mastery(s2.id,x.tid,topicStats(s2.id)[x.tid]||{}).k<3));
+    rank.slice(0,Math.max(overdue?1:0,nTopic-nPlanned)).forEach(x=>{const dn=dueNow(x.sid,R).filter(y=>!have.has(y.tid));const only=new Set(dn.length?dn.map(y=>y.tid):roundTopics(x.sid,R).filter(t=>!have.has(t.id)&&mastery(x.sid,t.id,topicStats(x.sid)[t.id]||{}).k<3).map(t=>t.id));const w=weakTopics(x.sid,1,only)[0];if(!w||have.has(w.id))return;have.add(w.id);const key=`topic:${x.sid}:${w.id}`;
       tasks.push({kind:"topic",sid:x.sid,topic:w.id,key,real:true,title:`${R.id===3?(R.paper[x.sid]?"Paper 3":"Gap"):R.short}: ${w.name}`,target:`Real exam questions first (about 20 marks' worth), marked with the real mark scheme. ${TARGET.topic}%+ ticks it off. Under that, the app gives fresh questions on the gaps.`,doneFn:()=>taskDone(key)})});
     if(!early||rank.length<nTopic){SUBJ.map(s2=>({s2,w:weakTopics(s2.id,1)[0]})).filter(x=>x.w&&!tasks.some(t=>t.key===`topic:${x.s2.id}:${x.w.id}`)).sort((x,y)=>y.w.prio-x.w.prio).slice(0,Math.max(1,nTopic-rank.length)).forEach(({s2,w})=>{const key=`topic:${s2.id}:${w.id}`;tasks.push({kind:"topic",sid:s2.id,topic:w.id,key,real:true,title:`${w.name}`,target:`${TARGET.topic}%+ on real questions or the app set. ${R.id>=4?"Grade 6-9 questions only now.":""}`,doneFn:()=>taskDone(key)})})}
     // 2) one exam-style block from the weekly rota, kept to this round's papers
@@ -578,7 +584,7 @@ function startTask(i){const t=todayTasks()[i];if(!t)return;
   if(t.kind==="corr"||t.kind==="paper")return go("papers");
   if(t.kind==="baseline")return startBaseline(t.sid);
   if(t.kind==="cards")return startDeck(null);
-  runBlock({kind:t.kind,sid:t.sid,topic:t.topic,key:t.key,re:t.re||null,tids:t.tids||null,round:1});
+  runBlock({kind:t.kind,sid:t.sid,topic:t.topic,key:t.key,re:t.re||null,tids:t.tids||null,review:!!t.review,round:1});
 }
 /* build a set by total marks, not question count, so a block matches real exam pace */
 function pickSet(pool,targetMarks,qa,order){
@@ -586,8 +592,9 @@ function pickSet(pool,targetMarks,qa,order){
   const ordered=order==="mixed"?shuffle([...unseen.slice(0,8),...weak.slice(0,6),...rest.slice(0,4)]).concat(unseen.slice(8),weak.slice(6),rest.slice(4)):[...unseen,...weak,...rest];
   const out=[];let mk=0;for(const q of ordered){if(mk>=targetMarks)break;if(out.length&&mk+q.marks>targetMarks*1.4)continue;out.push(q);mk+=q.marks}
   return order==="mixed"?out:out.sort((a,b)=>a.level-b.level)}
-function blockQs(b){const qs0=DATA[b.sid].questions;const qs=b.tids&&b.kind!=="topic"?(()=>{const T=new Set(b.tids);const f=qs0.filter(q=>T.has(q.topic));return f.length>=12?f:qs0})():qs0;const qa=D("qa_"+b.sid);const late=curRound().id>=4;
+function blockQs(b){const qs0=DATA[b.sid].questions;const qs=b.tids&&b.kind!=="topic"?(()=>{const T=new Set(b.tids);const f=qs0.filter(q=>T.has(q.topic));return f.length>=(b.review?4:12)?f:qs0})():qs0;const qa=D("qa_"+b.sid);const late=curRound().id>=4;
   if(b.kind==="topic"){let pool=qs.filter(q=>q.topic===b.topic&&(!late||q.level>=2)&&(!b.re||b.re.test(q.q)));if(pool.length<4)pool=qs.filter(q=>q.topic===b.topic&&(!b.re||b.re.test(q.q)));if(pool.length<4)pool=qs.filter(q=>q.topic===b.topic);return pickSet(pool,25,qa)}
+  if(b.kind==="mixed"&&b.review){return pickSet(qs.filter(q=>q.marks<=6),12,qa,"mixed")}
   if(b.kind==="mixed"){const touched=new Set(Object.keys(qa).map(id=>QIDX[id]&&QIDX[id].topic).filter(Boolean));let pool=qs.filter(q=>touched.has(q.topic)&&q.marks<=6);if(touched.size<3)pool=qs.filter(q=>q.marks<=6);return pickSet(pool,30,qa,"mixed")}
   if(b.kind==="drill"){const spec={maths:[q=>q.level===3,20],science:[q=>q.type==="written"&&q.marks>=4,18],geography:[q=>q.type==="written"&&q.marks>=6,15],englit:[q=>q.type==="written"&&q.marks>=4,20],englang:[q=>q.type==="written"&&q.marks>=8,16]}[b.sid];
     return pickSet(qs.filter(spec[0]),spec[1],qa)}
@@ -872,6 +879,45 @@ function renderMe(){const xp=xpTotal(),X=lvlFor(xp),bg=badges();const earned=bg.
  <section class="sheet stack"><h2>Subject levels</h2>${SUBJ.map(s=>{const th=topicHealth(s.id),c=[0,0,0,0,0];th.forEach(t=>c[t.m.k]++);const p=Math.round(100*(c[4]+c[3]*.7+c[2]*.35)/Math.max(1,th.length));const lv=Math.floor(p/20)+1;
   return `<div><div class="row" style="justify-content:space-between"><b>${esc(s.short)}</b><span class="small mono muted">Lv ${lv} · ${p}%</span></div><div class="progress" style="height:8px"><i style="width:${p}%;background:var(--c-${s.id})"></i></div></div>`}).join("")}<p class="small muted">Subject level: Lv 1 is 0-19% (just starting), Lv 2 is 20-39% (getting going), Lv 3 is 40-59% (halfway), Lv 4 is 60-79% (strong), Lv 5 is 80-99% (nearly there), Lv 6 is 100% (every topic Mastered).</p></section>
  <section class="sheet stack"><h2>Badges ${earned}/${bg.length}</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">${bg.map(([n,d,ok])=>`<div class="opt" style="padding:10px;${ok?"":"opacity:.45"}"><b class="small">${ok?"🏅 ":"🔒 "}${esc(n)}</b><div class="small muted">${esc(d)}</div></div>`).join("")}</div></section></div>`}
+/* ===== Calendar: the timetable day by day ===== */
+const RCOL=["","#2f6fdb","#7a3fc4","#d07a12","#c23b4a","#1f8a5b","#5b6474"];
+function k2(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
+function roundOf(k){return ROUNDS.find(r=>k>=r.from&&k<=r.to)||null}
+const DAYP={};
+function weekDays(R,w){const m=monOf(R.from);m.setDate(m.getDate()+7*w);const out=[];for(let i=0;i<7;i++){const d=new Date(m);d.setDate(m.getDate()+i);const k=k2(d);if(k>=R.from&&k<=R.to)out.push(k)}return out}
+function planWeek(R,w){const key=R.id+":"+w;if(DAYP[key])return DAYP[key];const S=schedule(R);const lists=SUBJ.map(s2=>S[s2.id].filter(x=>x.wk===w).map(x=>({...x,sid:s2.id})));const order=[];let i=0;while(lists.some(l=>l.length)){const l=lists[i%lists.length];if(l.length)order.push(l.shift());i++}
+  const days=weekDays(R,w);const cap=days.map(k=>[0,6].includes(pkey(k).getDay())?3:2);const out=Object.fromEntries(days.map(k=>[k,[]]));let di=0;
+  order.forEach(t=>{let tries=0;while(tries<days.length&&out[days[di]].length>=cap[di]){di=(di+1)%days.length;tries++}if(tries>=days.length){let mi=0;days.forEach((k,j)=>{if(out[k].length<out[days[mi]].length)mi=j});di=mi}out[days[di]].push(t);di=(di+1)%days.length});
+  return DAYP[key]=out}
+function paperFor(k){const R=roundOf(k);if(!R)return null;const day=pkey(k).getDay();
+  const isDay=R.id>=4?true:(day===6||(day===0&&R.id>=2));if(!isDay)return null;
+  if(R.id>=4&&day!==6){const order=["maths","englit","science","englang","geography","maths","science"];return {sid:order[day],R}}
+  const n=Math.floor((pkey(k)-pkey(R.from))/864e5/7)*2+(day===0?1:0);const subs=SUBJ.map(x=>x.id).filter(id=>R.id>3||R.paper[id]!==undefined);return {sid:subs[n%subs.length],R}}
+const REVIEW_GAPS=[3,10,30];let REVIDX=null;
+function reviewIndex(){if(REVIDX)return REVIDX;const idx={};ROUNDS.filter(R=>R.id<=3).forEach(R=>{for(let w=0;w<rWeeks(R);w++)Object.entries(planWeek(R,w)).forEach(([k,ts])=>ts.forEach(t=>REVIEW_GAPS.forEach(g=>{const d=pkey(k);d.setDate(d.getDate()+g);const kk=k2(d);(idx[kk]=idx[kk]||[]).push({...t,gap:g,from:k})})))});return REVIDX=idx}
+function reviewsFor(k){return reviewIndex()[k]||[]}
+function dayPlan(k){const R=roundOf(k);if(!R)return {R:null,topics:[],paper:null,reviews:reviewsFor(k)};const topics=R.id<=3?(planWeek(R,rWeek(R,k))[k]||[]):[];return {R,topics,paper:paperFor(k),reviews:reviewsFor(k)}}
+function renderCal(){const now=dkey();if(!View.calM){const d=pkey(now);View.calM=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`}
+  if(!View.calDay)View.calDay=now;
+  const [y,m]=View.calM.split("-").map(Number);const first=new Date(y,m-1,1);const start=new Date(first);start.setDate(1-((first.getDay()+6)%7));
+  const dd=D("daily");const cells=[];for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=k2(d);const inM=d.getMonth()===m-1;const R=roundOf(k);const P=R?dayPlan(k):null;
+    const secure=P?P.topics.filter(t=>mastery(t.sid,t.tid,topicStats(t.sid)[t.tid]||{}).k>=3).length:0;const tot=P?P.topics.length:0;const o=dd[k];const cleared=o&&(o._min||o._t&&Object.keys(o._t).length>=2);
+    cells.push(`<button class="calc" data-calday="${k}" style="opacity:${inM?1:.35};${k===View.calDay?"outline:2px solid var(--ink);":""}${k===now?"background:var(--hl-bg,rgba(255,214,0,.25));":""}border-top:4px solid ${R?RCOL[R.id]:"transparent"}" aria-label="${k}"><span class="mono">${d.getDate()}</span><span class="calsub">${tot?`${secure}/${tot}`:"&nbsp;"}</span><span style="display:flex;gap:2px;height:6px">${P&&P.paper?`<i style="width:6px;height:6px;border-radius:1px;background:var(--ink)"></i>`:""}${P&&P.reviews.length?`<i style="width:6px;height:6px;border-radius:50%;background:var(--accent)"></i>`:""}</span>${cleared?`<span class="calok">✓</span>`:k<now&&R&&tot?`<span class="calmiss">•</span>`:""}</button>`)}
+  const months=[];for(let i=0;i<7;i++){const d=new Date(2026,11+i,1);months.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`)}
+  const mi=months.indexOf(View.calM);const P=dayPlan(View.calDay);const dt=pkey(View.calDay);
+  const np=P.paper?nextPaper(P.paper.sid,P.R.id>=4,P.R.paper[P.paper.sid]):null;
+  const ov=[];const R0=curRound();if(R0.id<=3){SUBJ.forEach(s2=>schedule(R0)[s2.id].forEach(x=>{if(x.wk<rWeek(R0)&&mastery(s2.id,x.tid,topicStats(s2.id)[x.tid]||{}).k<3)ov.push({...x,sid:s2.id})}))}
+  return `<div class="stack"><header class="top"><div><div class="eyebrow">Your timetable</div><h1>Calendar</h1><p class="muted">Follow the day's topics and you'll be exam ready by 28 February. Tap a day to see its plan.</p></div></header>
+  ${ov.length?`<section class="sheet" style="border-left:4px solid var(--bad)"><b>Catch up first</b><p class="small muted">${ov.length} topic${ov.length>1?"s":""} from earlier weeks not Secure yet. Today puts these first.</p><div class="stack" style="gap:4px;margin-top:6px">${ov.slice(0,6).map(t=>`<div class="row small" style="justify-content:space-between">${stag(t.sid)} <span style="flex:1">${esc(t.name)}</span><button class="chip" data-maptopic="${t.sid}|${t.tid}">Start</button></div>`).join("")}</div></section>`:""}
+  <section class="sheet stack"><div class="row" style="justify-content:space-between"><button class="btn ghost" data-calm="${months[Math.max(0,mi-1)]}" ${mi<=0?"disabled":""} aria-label="Previous month">‹</button><b>${first.toLocaleDateString("en-GB",{month:"long",year:"numeric"})}</b><button class="btn ghost" data-calm="${months[Math.min(months.length-1,mi+1)]}" ${mi>=months.length-1?"disabled":""} aria-label="Next month">›</button></div>
+   <div class="calg">${["M","T","W","T","F","S","S"].map(x=>`<span class="small muted" style="text-align:center">${x}</span>`).join("")}${cells.join("")}</div>
+   <div class="small muted" style="display:flex;flex-wrap:wrap;gap:8px">${ROUNDS.map(R=>`<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${RCOL[R.id]};vertical-align:middle"></span> ${esc(R.short)}</span>`).join("")}<span><i style="display:inline-block;width:8px;height:8px;border-radius:1px;background:var(--ink)"></i> real paper</span><span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent)"></i> spaced review</span><span>✓ day cleared</span><span>2/3 = topics Secure</span></div></section>
+  <section class="sheet stack"><div class="row" style="justify-content:space-between"><b>${dt.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}</b>${P.R?`<span class="small" style="color:${RCOL[P.R.id]};font-weight:700">${esc(P.R.name)}${P.R.id<=3?` · week ${rWeek(P.R,View.calDay)+1}`:""}</span>`:""}</div>
+   ${!P.R?`<p class="small muted">${View.calDay<ROUNDS[0].from?"Before the timetable starts.":"After the exams. Done!"}</p>`:""}
+   ${P.topics.length?`<div class="stack" style="gap:6px">${P.topics.map(t=>{const ok=mastery(t.sid,t.tid,topicStats(t.sid)[t.tid]||{}).k>=3;return `<div class="task" style="padding:6px 0"><span class="tick ${ok?"done":""}" aria-hidden="true">${ok?"✓":""}</span><div class="tx">${stag(t.sid)} <b>${esc(t.name)}</b><div class="small muted">${ok?"Secure. Done.":"Get it to Secure (75%+): real questions, then the app set."}</div></div>${ok?"":`<button class="btn ghost" style="min-height:36px;padding:6px 10px" data-maptopic="${t.sid}|${t.tid}">Start</button>`}</div>`}).join("")}</div>`:P.R&&P.R.id>=4?`<p class="small">${esc(P.R.d)}</p><p class="small muted">Today's quests pick your weakest topics automatically.</p>`:P.R?`<p class="small muted">No new topics: catch up on anything behind, then rest.</p>`:""}
+   ${P.reviews.length?`<div class="task" style="padding:6px 0"><span class="tick" aria-hidden="true">🔁</span><div class="tx"><b>Spaced review</b><div class="small muted">Quick sets from memory on topics from ${[...new Set(P.reviews.map(t=>t.gap))].join(", ")} days earlier:</div><div class="small">${P.reviews.map(t=>`${stag(t.sid)} ${esc(t.name)}`).join(" · ")}</div></div></div>`:""}
+   ${P.paper?`<div class="task" style="padding:6px 0"><span class="tick" aria-hidden="true">📝</span><div class="tx">${stag(P.paper.sid)} <b>Real paper${np?": "+esc(np.name):""}</b><div class="small muted">Full paper, exam timing, marked with the real mark scheme, logged in Papers.</div></div><button class="btn ghost" style="min-height:36px;padding:6px 10px" data-tab="papers">Papers</button></div>`:""}
+   <p class="small muted">Every day also: flashcards. The full week-by-week list is in "The plan". <a href="timetable.pdf" target="_blank" rel="noopener">Open the timetable PDF ↗</a></p></section></div>`}
 function renderPlan(){
   const FIT={maths:"Topics are grouped by area. For each one you do the real Edexcel questions, then app questions on your gaps, then harder G8-9 sets. The last third of every paper is where 9s are won, so those get drilled.",
    science:"Topics are grouped by paper (Biology, Chemistry and Physics, Paper 1 and 2). You also drill the 6-mark answers and the required practicals, because they come up on every paper.",
@@ -889,6 +935,7 @@ function renderPlan(){
    ${ROUNDS.map(R=>{const cur=R.id===curRound().id;const past=dkey()>R.to;let a=0,n=0;if(R.id<=3)SUBJ.forEach(s2=>{const [x,y]=roundProg(s2.id,R,3);a+=x;n+=y});
      return `<div class="task" style="${cur?"border:2px solid var(--accent);border-radius:12px;padding:10px":past?"opacity:.6":""}"><span class="tick ${R.id<=3&&n&&a>=n?"done":""}" aria-hidden="true">${R.id<=3&&n&&a>=n?"✓":R.id}</span><div class="tx"><b>${esc(R.name)}</b>${cur?` <span class="chip" style="cursor:default">now</span>`:""}<div class="small muted">${pkey(R.from).toLocaleDateString("en-GB",{day:"numeric",month:"short"})} to ${pkey(R.to).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}${R.id<=3?` · ${a}/${n} topics Secure`:""}</div><div class="small">${esc(R.d)}</div></div></div>`}).join("")}
    <h3 style="margin-top:8px">Week by week</h3>${ROUNDS.filter(R=>R.id<=3).map(R=>`<details class="sheet" ${R.id===curRound().id?"open":""}><summary><b>${esc(R.name)}</b></summary>${Array.from({length:rWeeks(R)},(_,w)=>`<div style="margin-top:8px"><b class="small">Week ${w+1}: ${weekDates(R,w)}</b>${weekList(R,w)}</div>`).join("")}</details>`).join("")}
+   <p class="small"><b>Spaced repetition is built in three ways:</b> (1) every topic you learn comes back as a short <b>spaced review</b> 3, 10 and 30 days later (🔁 on the calendar, and a quest on Today); (2) <b>flashcards</b> space themselves: a card you know comes back after 1, 3, 7, 14, then 30 days, a card you miss comes back the same day; (3) a topic's health <b>fades</b> if you leave it, and fading topics come back on Today as rescue quests.</p>
    <p class="small"><b>Why this order:</b> each round finishes a whole exam paper's content in every subject, so you get to practise full real papers early. Topics from earlier rounds come back automatically when they start to fade.</p>
    <p class="small"><b>The pace:</b> to be exam ready by 28 February, rounds 1 to 3 need about 2 to 3 topics a day: 2 on school days, 3 at weekends and over Christmas. If a round's end date passes and topics aren't Secure, Today adds catch-up quests until they are. Exam dates are roughly mid-May to June 2027: check the real timetable with school.</p>
    <p class="small"><b>The honest bit:</b> nothing can promise a grade. But if every topic is Mastered and you're scoring 90% on real papers marked with the real mark scheme, and a 9 needs roughly 71% to 89% depending on the subject, you're ready.</p></section>
@@ -940,6 +987,8 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   if(ds.ptstop!==undefined){View.ptimer=null;render();return}
   if(ds.claudemark!==undefined){return claudeMark()}
   if(ds.mapopen){View.mapOpen[ds.mapopen]=!View.mapOpen[ds.mapopen];render();return}
+  if(ds.calday){View.calDay=ds.calday;render();return}
+  if(ds.calm){View.calM=ds.calm;render();return}
   if(ds.maptopic){const [s,tp]=ds.maptopic.split("|");return runBlock({kind:"topic",sid:s,topic:tp,round:1})}
   if(ds.rtsave!==undefined){const i=+ds.rtsave;const t=todayTasks()[i];if(!t)return;const g=parseInt(($("#rt-g-"+i)||{}).value),m=parseInt(($("#rt-m-"+i)||{}).value);
     if(!(m>0&&g>=0&&g<=m)){View.flash="Enter marks scored and marks available.";render();return}
